@@ -1,0 +1,132 @@
+import SwiftUI
+import Carbon
+
+enum Theme: String, CaseIterable {
+    case system = "Système", light = "Clair", dark = "Sombre", sci = "Sci-Fi"
+    var scheme: ColorScheme? { self == .system ? nil : self == .light ? .light : .dark }
+}
+
+struct Shortcut: Codable, Equatable {
+    let code, flags: UInt32
+    let label: String
+    static let standard = Shortcut(code:UInt32(kVK_Tab),flags:UInt32(optionKey),label:"⌥ Tab")
+    static func read() -> Shortcut {
+        guard let data = UserDefaults.standard.data(forKey:"shortcut"),
+              let value = try? JSONDecoder().decode(Self.self,from:data) else {return .standard}
+        return value
+    }
+    init(code:UInt32, flags:UInt32, label:String) {
+        self.code = code; self.flags = flags; self.label = label
+    }
+    init?(_ e:NSEvent) {
+        var mask:UInt32 = 0
+        var name = ""
+        let pairs:[(NSEvent.ModifierFlags,Int,String)] = [(.control,controlKey,"⌃"),(.option,optionKey,"⌥"),(.shift,shiftKey,"⇧"),(.command,cmdKey,"⌘")]
+        for (flag,value,symbol) in pairs where e.modifierFlags.contains(flag) {
+            mask |= UInt32(value); name += symbol
+        }
+        guard !e.modifierFlags.intersection([.control,.option,.command]).isEmpty else {return nil}
+        let key = e.keyCode == 48 ? "Tab" : e.keyCode == 49 ? "Espace" : (e.characters(byApplyingModifiers:[]) ?? "").uppercased()
+        guard key == "Tab" || key == "Espace" || (key.count == 1 && key.first!.isLetter || key.count == 1 && key.first!.isNumber) else {return nil}
+        self.init(code:UInt32(e.keyCode),flags:mask,label:name+" "+key)
+    }
+}
+
+extension Delegate {
+    @objc func settings() {
+        m.settings = true
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+    }
+    func install(_ s: Shortcut) {
+        m.recording = false
+        m.warning = ""
+        if hot == nil || s.code != m.shortcut.code || s.flags != m.shortcut.flags {
+            var next:EventHotKeyRef?
+            let result = RegisterEventHotKey(s.code,s.flags,EventHotKeyID(signature:123456,id:s.code+1),GetApplicationEventTarget(),0,&next)
+            guard result == noErr else {
+                m.warning = "Raccourci indisponible. Choisis une autre combinaison."
+                launcher.title = hot == nil ? "Ouvrir Ongli · sans raccourci" : launcher.title
+                return
+            }
+            if let hot { UnregisterEventHotKey(hot) }
+            hot = next
+            m.shortcut = s
+            UserDefaults.standard.set(try? JSONEncoder().encode(s),forKey:"shortcut")
+        }
+        launcher.title = "Ouvrir Ongli     "+s.label
+    }
+}
+
+struct Preferences: View {
+    @ObservedObject var m:Model
+    var body: some View {
+        VStack(alignment:.leading,spacing:17) {
+            HStack {
+                Image(systemName:"rectangle.stack.fill").font(.largeTitle).foregroundStyle(.teal)
+                VStack(alignment:.leading) {
+                    Text("Ongli").font(.title.bold())
+                    Text("Une création d’Aurélien Boyer").foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Terminé") { m.finish() }.buttonStyle(.borderedProminent)
+            }
+            Divider()
+            Text("Apparence").font(.headline)
+            HStack(spacing:12) {
+                ForEach(Theme.allCases,id:\.self) { theme in
+                    Button {m.theme = theme} label:{
+                        VStack {
+                            HStack {
+                                Image(systemName:"safari.fill")
+                                VStack { Capsule().frame(height:4); Capsule().opacity(0.45).frame(height:3) }
+                            }.padding(16).frame(height:60)
+                            .foregroundStyle(theme == .sci ? Color.cyan : Color.primary)
+                            .background(theme == .sci ? Color.black : Color(nsColor:.textBackgroundColor),in:RoundedRectangle(cornerRadius:9))
+                            .overlay(RoundedRectangle(cornerRadius:9).stroke(theme == .sci ? Color.cyan : Color.secondary.opacity(0.35)))
+                            .environment(\.colorScheme,theme.scheme ?? (NSApp.effectiveAppearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? .dark : .light))
+                            Label(theme.rawValue,systemImage:m.theme == theme ? "checkmark.circle.fill":"circle")
+                                .foregroundStyle(m.theme == theme ? Color.teal : Color.secondary)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+            HStack {
+                Toggle("Affichage compact",isOn:$m.compact)
+                Spacer()
+                Toggle("Mission Control · Bureaux",isOn:$m.overview)
+            }.toggleStyle(.switch)
+            Divider()
+            HStack {
+                Text("Afficher Ongli").font(.headline)
+                Spacer()
+                Button(m.recording ? "Tape le raccourci…" : m.shortcut.label) {m.recording.toggle();m.warning = ""}
+                Button("Rétablir ⌥ Tab") {delegate.install(.standard)}
+            }
+            Text(m.warning.isEmpty ? "Clique sur le raccourci puis combine ⌃, ⌥ ou ⌘ avec une lettre, Tab ou Espace. Échap annule." : m.warning)
+                .font(.callout).foregroundStyle(.secondary)
+            Spacer(minLength:0)
+        }.padding(32)
+    }
+}
+
+struct Root: View {
+    @ObservedObject var m: Model
+    @Environment(\.colorScheme) var system
+    var body: some View {
+        let sci = m.theme == .sci
+        ZStack {
+            if sci {
+                LinearGradient(colors:[Color(red:0.03,green:0.095,blue:0.15),Color(red:0.015,green:0.03,blue:0.07)],startPoint:.topLeading,endPoint:.bottomTrailing)
+            } else {Color(nsColor:.windowBackgroundColor)}
+            if m.settings {Preferences(m:m)} else {Palette(m:m)}
+        }.frame(width:754,height:480)
+        .overlay {
+            if sci {
+                RoundedRectangle(cornerRadius:17).inset(by:3).stroke(Color.cyan,lineWidth:1.6)
+                    .shadow(color:.cyan,radius:5).shadow(color:.cyan.opacity(0.65),radius:12).allowsHitTesting(false)
+            }
+        }.tint(sci ? .cyan : .teal)
+        .environment(\.colorScheme,m.theme.scheme ?? system)
+    }
+}

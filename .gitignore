@@ -1,0 +1,18 @@
+# Only publish reviewed files. Keep local diagnostics and binaries private.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/Installation.txt
+!/main.swift
+!/Settings.swift
+!/Visits.swift
+!/Spaces.swift
+!/Visual.swift
+!/tabs.js
+!/test.js
+!/build.command
+!/partager.command
+!/docs/
+/docs/*
+!/docs/index.html

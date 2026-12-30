@@ -1,0 +1,430 @@
+import SwiftUI
+import Carbon
+
+struct Tab: Codable, Hashable {
+    let browser, win: String
+    let index: Int
+    let title, url: String
+    var hidden: Bool? = nil
+    var front: Bool? = nil
+    var rect: [Int]? = nil
+    var uid: String? = nil
+    var displayTitle:String { title.isEmpty ? (url.isEmpty ? "Onglet sans adresse" : url) : title }
+    func matches(_ query:String) -> Bool {
+        let text = displayTitle+" "+url+" "+browser
+        return query.split(whereSeparator: {$0.isWhitespace}).allSatisfy { text.localizedStandardContains(String($0)) }
+    }
+}
+
+enum BrowserError: Error { case denied, unreadable, changed, inactive }
+
+func execute(_ browser:String, _ tab:Tab? = nil, _ action:String = "") throws -> [Tab] {
+    let p = Process(), pipe = Pipe()
+    p.executableURL = URL(fileURLWithPath:"/usr/bin/osascript")
+    var args = ["-l","JavaScript",Bundle.main.path(forResource:"tabs",ofType:"js")!,browser]
+    if action == "active" { args.append(action) }
+    if let tab { args += [String(decoding:try JSONEncoder().encode(tab),as:UTF8.self),action] }
+    p.arguments = args
+    p.standardOutput = pipe
+    let diagnostic = Pipe()
+    p.standardError = diagnostic
+    try p.run()
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    let error = String(decoding:diagnostic.fileHandleForReading.readDataToEndOfFile(),as:UTF8.self)
+    p.waitUntilExit()
+    if p.terminationStatus != 0 {
+        if error.contains("Activation refusée") {throw BrowserError.inactive}
+        if error.contains("Onglet modifié") || error.contains("Onglet déplacé") || error.contains("Fenêtre fermée") { throw BrowserError.changed }
+        throw error.contains("-1743") ? BrowserError.denied : BrowserError.unreadable
+    }
+    return try JSONDecoder().decode([Tab].self,from:data)
+}
+
+class Model: ObservableObject {
+    @Published var theme = Theme(rawValue:UserDefaults.standard.string(forKey:"theme") ?? "") ?? .sci {
+        didSet {UserDefaults.standard.set(theme.rawValue,forKey:"theme")}
+    }
+    @Published var compact = UserDefaults.standard.bool(forKey:"compact") {
+        didSet { UserDefaults.standard.set(compact,forKey:"compact") }
+    }
+    @Published var shortcut = Shortcut.read()
+    @Published var settings = false
+    @Published var recording = false
+    @Published var warning = ""
+    func finish() { recording = false; settings = false; refresh() }
+    @Published var logos = UserDefaults.standard.bool(forKey:"logos") { didSet { UserDefaults.standard.set(logos,forKey:"logos") } }
+    @Published var query = "" { didSet { filter() } }
+    @Published var rows = [Tab]()
+    @Published var selection = 0
+    @Published var note = ""
+    @Published var busy = false
+    var sampling = false
+    @Published var visits = [VisitKey:Date]()
+    var all = [Tab]()
+    @Published var overview = UserDefaults.standard.bool(forKey:"overview") {
+        didSet {UserDefaults.standard.set(overview,forKey:"overview")}
+    }
+    @Published var chosen = -1
+    var manual = [String:Int](), observed = [String:Int]()
+    var map = DeskMap()
+    @Published var groups = [Int:[Tab]]()
+    var desks:[Int] {map.ids + [DeskMap.hidden,0].filter{groups[$0] != nil}}
+    var numbers = [String:Int]()
+    var summary:String {
+        let searching = !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
+        let n = searching ? (overview ? groups.values.reduce(0){$0+$1.count} : rows.count) : all.count
+        let word = searching ? "résultat" : "onglet"
+        return String(n)+" "+word+(n > 1 ? "s" : "")
+    }
+    func filter() {
+        let matches = all.filter{$0.matches(query)}
+        guard overview else { rows = matches; selection = 0; return }
+        groups = Dictionary(grouping:matches,by:desk)
+        numbers.removeAll()
+        for tabs in Dictionary(grouping:all,by:desk).values {
+            for (i,key) in Set(tabs.map{$0.windowKey}).sorted().enumerated() { numbers[key] = i+1 }
+        }
+        let available = desks.filter{groups[$0] != nil}
+        choose(available.contains(chosen) ? chosen : available.first(where:map.current.contains) ?? available.first ?? map.ids.first ?? 0)
+    }
+    func refresh(_ message:String = "") {
+        guard !busy else {return}
+        busy = true
+        let scan = overview
+        let previous = all
+        note = "Recherche en cours…"
+        DispatchQueue.global().async {
+            var results = [Tab](), errors = [String]()
+            for browser in ["Safari","Google Chrome"] {
+                do { results += try execute(browser) } catch BrowserError.denied {errors.append(browser+" · Autoriser dans Automatisation")}
+                catch {
+                    results += previous.filter{$0.browser == browser}
+                    errors.append(browser+" · Liste non actualisée, réessayer avec ⌘R")
+                }
+            }
+            let snapshot = scan ? DeskMap.scan(results) : nil
+            DispatchQueue.main.async { [results,errors] in
+                if let snapshot {
+                    self.map = snapshot
+                    let live = Set(results.filter{$0.hidden != true}.map{$0.windowKey})
+                    self.observed = self.observed.filter {live.contains($0.key)}
+                    for (key,id) in snapshot.windows where key.hasPrefix("Google Chrome:") {
+                        self.observed[key] = id
+                    }
+                }
+                self.all = results
+                self.filter()
+                self.note = errors.isEmpty ? message : errors.joined(separator:" • ")
+                self.busy = false
+            }
+        }
+    }
+    func actVisible(_ tab:Tab, close:Bool = false) {
+        guard let i = rows.firstIndex(of:tab) else {return}
+        act(i,close:close)
+    }
+    func act(_ i:Int, close:Bool = false) {
+        guard !busy, rows.indices.contains(i) else {return}
+        let t = rows[i]
+        if close {
+            let alert = NSAlert()
+            alert.messageText = "Fermer cet onglet dans "+t.browser+" ?"
+            alert.informativeText = t.displayTitle
+            alert.addButton(withTitle:"Annuler")
+            alert.addButton(withTitle:"Fermer")
+            busy = true
+            alert.beginSheetModal(for:delegate.panel) { response in
+                self.busy = false
+                if response == .alertSecondButtonReturn { self.perform(t,close:true) }
+            }
+            return
+        }
+        perform(t,close:false)
+    }
+    private func perform(_ t: Tab, close: Bool) {
+        busy = true
+        // Dismiss before handing focus to the browser. Never hide a newly reopened palette.
+        if !close { delegate.panel.orderOut(nil) }
+        DispatchQueue.global().async {
+            let failure: String?
+            do {
+                _ = try execute(t.browser,t,close ? "close":"open")
+                failure = nil
+            } catch BrowserError.inactive {
+                failure = "Activation non confirmée · Réessaie avec Entrée"
+            } catch BrowserError.changed {
+                failure = "Onglet modifié ou déplacé · Liste actualisée"
+            } catch BrowserError.denied {
+                failure = "Accès refusé · Vérifier Automatisation"
+            } catch {
+                failure = close ? "Fermeture non confirmée. Vérifie le navigateur." : "Impossible de sélectionner cet onglet"
+            }
+            DispatchQueue.main.async {
+                self.busy = false
+                if let failure {
+                    if !close && !delegate.panel.isVisible {
+                        NSApp.activate()
+                        delegate.panel.makeKeyAndOrderFront(nil)
+                    }
+                    self.refresh(t.browser+" · "+failure)
+                }
+                else if close {self.refresh()}
+                else {
+                    self.record(t,at:Date())
+                    if self.overview && t.browser == "Google Chrome" {
+                        DispatchQueue.main.asyncAfter(deadline:.now()+0.65) {self.sample()}
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct Palette: View {
+    @ObservedObject var m:Model
+    @FocusState var focus:Bool
+    var body: some View {
+        VStack(spacing:0) {
+            HStack {
+                Image(systemName:"magnifyingglass").foregroundStyle(.teal)
+                TextField("Titre, adresse ou navigateur",text:$m.query).textFieldStyle(.plain).focused($focus)
+                Button {
+                    if m.logos { m.logos = false; return }
+                    let alert = NSAlert()
+                    alert.messageText = "Charger les logos des sites ?"
+                    alert.informativeText = "Ongli demandera les icônes aux sites HTTPS visibles, y compris en navigation privée. Ils verront ton adresse IP et l’heure de la demande. Ce choix sera mémorisé."
+                    alert.addButton(withTitle:"Annuler")
+                    alert.addButton(withTitle:"Activer")
+                    if alert.runModal() == .alertSecondButtonReturn { m.logos = true }
+                } label: { Label("Logos", systemImage:m.logos ? "checkmark.circle.fill":"circle").font(.callout) }
+                Button {m.toggleMode()} label:{Image(systemName:m.overview ? "list.bullet":"rectangle.3.group")}.buttonStyle(.plain).help(m.overview ? "Afficher la liste" : "Mission Control")
+                Button {m.refresh()} label:{Image(systemName:"arrow.clockwise")}.buttonStyle(.plain).help("Actualiser ⌘R")
+                Button {delegate.settings()} label:{Image(systemName:"gearshape")}.buttonStyle(.plain).help("Réglages…")
+            }.font(.title2).padding(18)
+            Divider()
+            if !m.note.isEmpty {Text(m.note).font(.callout).padding(8).textSelection(.enabled)}
+            if m.overview {DeskStrip(m:m).transition(.move(edge:.top).combined(with:.opacity))}
+            let latest = m.rows.compactMap { m.visits[VisitKey($0)] }.max()
+            ScrollViewReader { reader in
+                ScrollView {
+                    LazyVStack(spacing:3) {
+                        ForEach(Array(m.rows.enumerated()),id:\.element) { i,t in
+                            HStack(spacing:12) {
+                                Button {m.actVisible(t)} label: {
+                                    HStack(spacing:12) {
+                                        SiteIcon(url:t.url,enabled:m.logos).id(m.logos)
+                                        VStack(alignment:.leading,spacing:4) {
+                                            Text(t.displayTitle).fontWeight(.medium)
+                                            Text(t.browser+"  ·  "+(t.url.isEmpty ? "Sans adresse" : t.url)).font(.caption).foregroundStyle(.secondary)
+                                        }.lineLimit(1).frame(maxWidth:.infinity,alignment:.leading)
+                                        let seen = m.visits[VisitKey(t)]
+                                        VisitBadge(date:seen, latest:seen != nil && seen == latest)
+                                        if m.overview {
+                                            if m.estimated(t) {Image(systemName:"clock.arrow.circlepath").help("Dernier bureau observé · estimation")}
+                                            Text("Fenêtre "+String(m.numbers[t.windowKey] ?? 1)).font(.caption)
+                                            BrowserMark(tab:t)
+                                        } else if i < 9 {Text("⌘"+String(i+1)).foregroundStyle(.secondary)}
+                                    }.contentShape(Rectangle())
+                                }.buttonStyle(.plain)
+                                Button {m.actVisible(t,close:true)} label:{
+                                    Image(systemName:"xmark.circle").frame(width:26,height:26).contentShape(Rectangle())
+                                }.buttonStyle(.plain).accessibilityLabel("Fermer cet onglet").help("Fermer cet onglet")
+                            }.padding(m.compact ? 4 : 10).background(i == m.selection ? (m.theme == .sci ? Color.cyan : Color.teal).opacity(0.19):Color.clear,in:RoundedRectangle(cornerRadius:10))
+                            .contextMenu {
+                                if m.overview {
+                                    Text("Associer cette fenêtre dans Ongli")
+                                    ForEach(m.map.ids,id:\.self) {id in Button(m.label(id)){m.assign(t,id)}}
+                                    Button("Détection automatique"){m.assign(t,nil)}
+                                }
+                            }.id(t)
+                        }
+                    }.padding(8).id(m.rows)
+                }.overlay {
+                    if m.rows.isEmpty && !m.busy {Text(m.all.isEmpty ? "Ouvrez Safari ou Chrome puis appuyez sur ⌘R":"Aucun résultat").foregroundStyle(.secondary)}
+                }.onChange(of:m.rows.indices.contains(m.selection) ? m.rows[m.selection] : nil) { _, tab in
+                    if let tab {reader.scrollTo(tab,anchor:m.selection == 0 ? .top : nil)}
+                }
+            }
+            Divider()
+            HStack {
+                Text(m.summary).bold().monospacedDigit()
+                    .help("Tous bureaux confondus, hors groupes Safari inactifs")
+                Spacer()
+                Text("↑ ↓  Sélection    ↩  Ouvrir    ⌘C  Copier l’URL    ⌘W  Fermer    esc  Masquer")
+            }.font(.caption).foregroundStyle(.secondary).padding(14)
+        }.animation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(duration:0.32),value:m.overview)
+        .frame(width:754,height:480).onAppear {focus = true}
+        .onReceive(NotificationCenter.default.publisher(for:NSWindow.didBecomeKeyNotification)) {_ in focus = true}
+    }
+}
+class Delegate:NSObject, NSApplicationDelegate {
+    let m = Model()
+    let panel = NSPanel(contentRect:.zero,styleMask:[.titled,.fullSizeContentView],backing:.buffered,defer:false)
+    let launcher = NSMenuItem()
+    var item:NSStatusItem!
+    var hot:EventHotKeyRef?
+    func applicationDidFinishLaunching(_ n:Notification) {
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isMovableByWindowBackground = true
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
+        panel.contentView = NSHostingView(rootView:Root(m:m))
+        panel.setContentSize(NSSize(width:754,height:480))
+        panel.center()
+        item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+        item.button?.image = NSImage(systemSymbolName:"rectangle.stack.fill",accessibilityDescription:"Ongli")
+        var spec = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(),{_,_,_ in delegate.show(); return noErr},1,&spec,nil,nil)
+        let menu = NSMenu()
+        launcher.action = #selector(show)
+        launcher.target = self
+        menu.addItem(launcher)
+        install(m.shortcut)
+        menu.addItem(withTitle:"Réglages…",action:#selector(settings),keyEquivalent:",").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle:"Quitter Ongli",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        item.menu = menu
+        NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [self] e in
+            guard (e.window === panel || panel.isKeyWindow), panel.attachedSheet == nil, NSApp.modalWindow == nil else {return e}
+            if m.settings {
+                if e.keyCode == 53 {
+                    if m.recording { m.recording = false } else { m.finish() }
+                    return nil
+                }
+                if m.recording {
+                    if let s = Shortcut(e) {install(s)}
+                    else {m.warning = "Utilise ⌃, ⌥ ou ⌘ avec une lettre, Tab ou Espace."}
+                    return nil
+                }
+                return e
+            }
+            if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "," { settings(); return nil }
+            if m.overview && e.keyCode == 48 && e.modifierFlags.intersection([.command,.option,.control]).isEmpty {
+                m.stepWindow(e.modifierFlags.contains(.shift) ? -1 : 1)
+                return nil
+            }
+            if m.overview && [123,124].contains(e.keyCode) &&
+                e.modifierFlags.intersection([.option,.command,.shift,.control]).isEmpty {
+                m.stepWindow(e.keyCode == 123 ? -1 : 1)
+                return nil
+            }
+            if m.overview && e.modifierFlags.contains(.option) && [123,124].contains(e.keyCode) {
+                m.step(e.keyCode == 123 ? -1 : 1)
+                return nil
+            }
+            let i = m.selection
+            if e.modifierFlags.contains(.command) {
+                switch e.charactersIgnoringModifiers?.lowercased() {
+                case "w":
+                    guard e.modifierFlags.intersection([.shift,.option,.control]).isEmpty else {return e}
+                    if !e.isARepeat { m.act(i,close:true) }
+                case "r": m.refresh()
+                case "c":
+                    guard m.rows.indices.contains(i) else {return e}
+                    guard !m.rows[i].url.isEmpty else {m.note = "Cet onglet n’a pas d’adresse à copier"; return nil}
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(m.rows[i].url,forType:.string)
+                    m.note = "Adresse copiée"
+                default:
+                    guard let j = [18,19,20,21,23,22,26,28,25].firstIndex(of:Int(e.keyCode)) else {return e}
+                    m.act(j)
+                }
+            } else {
+                switch e.keyCode {
+                case 53: panel.orderOut(nil)
+                case 125: m.selection = max(0,min(i+1,m.rows.count-1))
+                case 126: m.selection = max(0,i-1)
+                case 36,76: m.act(i)
+                default:return e
+                }
+            }
+            return nil
+        }
+        let timer = Timer.scheduledTimer(withTimeInterval:2,repeats:true) { [weak self] _ in self?.m.sample() }
+        timer.tolerance = 0.3
+        m.sample()
+        if !CommandLine.arguments.contains("--background") { show() }
+    }
+    @objc func show() {
+        if m.settings { m.finish(); NSApp.activate(); panel.makeKeyAndOrderFront(nil); return }
+        if panel.isKeyWindow {
+            if !m.rows.isEmpty {m.selection = (m.selection+1)%m.rows.count}
+            return
+        }
+        m.sample()
+        m.chosen = -1
+        m.query = ""
+
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+        if m.overview && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            panel.contentView?.wantsLayer = true
+            let zoom = CABasicAnimation(keyPath:"transform.scale")
+            zoom.fromValue = 0.9
+            zoom.toValue = 1.0
+            zoom.duration = 0.24
+            zoom.timingFunction = CAMediaTimingFunction(name:.easeOut)
+            panel.contentView?.layer?.add(zoom,forKey:"overview")
+        }
+        m.refresh()
+    }
+}
+if CommandLine.arguments.contains("--test") {
+    let t = Tab(browser:"Safari",win:"1",index:0,title:"Été",url:"https://example.org")
+    precondition(t.matches("ete EXAMPLE saf") && !t.matches("Chrome"))
+    let copy = Tab(browser:"Safari",win:"1",index:1,title:t.title,url:t.url)
+    let model = Model()
+    model.all = [t,copy]
+    model.filter()
+    precondition(model.summary == "2 onglets")
+    model.query = "ete"
+    precondition(model.summary == "2 résultats")
+    model.query = "absent"
+    precondition(model.summary == "0 résultat")
+    model.record(t,at:Date(timeIntervalSince1970:100))
+    model.record(copy,at:Date(timeIntervalSince1970:200))
+    model.record(copy,at:Date(timeIntervalSince1970:150))
+    precondition(model.visits.count == 2 && model.visits[VisitKey(copy)]?.timeIntervalSince1970 == 200)
+    precondition(VisitBadge.label(121) == "2 min")
+    let r = [0,0,800,600]
+    var a = Tab(browser:"Google Chrome",win:"1",index:0,title:"Alpha",url:"about:blank",front:true,rect:r)
+    let b = Tab(browser:"Google Chrome",win:"2",index:0,title:"Bravo",url:"about:blank",front:true,rect:r)
+    let x = DeskMap.Candidate(rect:r,title:"Alpha",space:3)
+    let y = DeskMap.Candidate(rect:r,title:"Bravo",space:4)
+    precondition(DeskMap.resolve(a,[a,b],[x]) == 3)
+    precondition(DeskMap.resolve(b,[a,b],[x]) == nil)
+    precondition(DeskMap.resolve(a,[a,b],[y,x]) == 3)
+    precondition(DeskMap.resolve(b,[a,b],[y,x]) == 4)
+    precondition(DeskMap.resolve(b,[a,b],[x,x]) == 3)
+    a = Tab(browser:"Google Chrome",win:"1",index:0,title:"Bravo",url:"about:blank",front:true,rect:r)
+    precondition(DeskMap.resolve(b,[a,b],[y,x]) == nil)
+    a.hidden = true
+    precondition(DeskMap.resolve(b,[a,b],[y]) == 4 && model.desk(a) == DeskMap.hidden)
+    print("OK")
+    exit(0)
+}
+if CommandLine.arguments.contains("--check") {
+    DispatchQueue.global().async {
+        for b in ["Safari","Google Chrome"] {
+            do {
+                let tabs = try execute(b)
+                let map = DeskMap.scan(tabs)
+                print(b,tabs.count,map.ids.count,map.current.count,map.windows.count)
+                if CommandLine.arguments.contains("--verify-desks") {
+                    let model = Model()
+                    model.map = map
+                    for (id,group) in Dictionary(grouping:tabs,by:model.desk) {
+                        print(model.label(id),group.count)
+                    }
+                }
+            } catch {print(b, error is BrowserError ? String(describing:error) : "Erreur")}
+        }
+        exit(0)
+    }
+    dispatchMain()
+}
+let app = NSApplication.shared
+let delegate = Delegate()
+app.delegate = delegate
+app.run()
