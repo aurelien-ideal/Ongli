@@ -1,4 +1,4 @@
-ONGLI 1.9.2   •   Une création d’Aurélien Boyer
+ONGLI 1.9.3   •   Une création d’Aurélien Boyer
 
 Mac Intel ou Apple Silicon, macOS Sonoma 14 ou supérieur.
 
@@ -12,3 +12,5 @@ Ongli observe l’onglet au premier plan environ toutes les deux secondes, y com
 Aide Apple   https://support.apple.com/fr-fr/102445
 
 Par défaut, Ongli utilise Mission Control, le thème Sci-Fi et ⌥ Tab. Les onglets de chaque bureau sont triés par dernière consultation observée. Sans historique, ils restent en fin de liste dans l’ordre du navigateur.
+
+En vue Mission Control, ⌥ Tab ouvre Ongli sur le bureau courant, avec l’onglet actif en tête. Répète le raccourci pour descendre dans les onglets récents de ce bureau. Entrée valide, Échap annule.

@@ -22,7 +22,7 @@ extension Model {
     func observe(_ tab:Tab,current:Set<Int>) {
         guard current.count == 1, let space = current.first, observed[tab.windowKey] != space else {return}
         observed[tab.windowKey] = space
-        if overview && !busy {filter()}
+        if overview && !busy && NSWorkspace.shared.frontmostApplication?.bundleIdentifier != Bundle.main.bundleIdentifier {filter()}
     }
 
     func sample() {

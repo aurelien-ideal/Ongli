@@ -105,7 +105,7 @@ extension Model {
         selection = rows.firstIndex{$0.windowKey == key} ?? 0
     }
     func step(_ delta:Int) {
-        let keys = desks.filter{groups[$0] != nil}
+        let keys = desks.filter{$0 == chosen || groups[$0] != nil}
         guard let i = keys.firstIndex(of:chosen) else {return}
         choose(keys[(i+delta+keys.count)%keys.count])
     }

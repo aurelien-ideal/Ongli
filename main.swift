@@ -69,6 +69,39 @@ class Model: ObservableObject {
     @Published var note = ""
     @Published var busy = false
     var sampling = false
+    var loadingPalette = false
+    var pendingSteps = 0
+    var pendingReturn = false
+    var refreshID = 0
+
+    func cycle() {
+        if loadingPalette {pendingSteps += 1}
+        else if !rows.isEmpty {selection = (selection+1)%rows.count}
+    }
+    func beginPalette(_ current:Set<Int>) {
+        pendingSteps = 0
+        pendingReturn = false
+        loadingPalette = true
+        map.current = current
+        chosen = map.ids.first(where:current.contains) ?? -1
+        query = ""
+    }
+    func finishPalette(_ active:Tab?, at date:Date) {
+        if let tab = active {
+            record(tab,at:date)
+            if map.current.count == 1, let space = map.current.first {
+                observed[tab.windowKey] = space
+                if map.ids.contains(space) {map.windows[tab.windowKey] = space}
+            }
+        }
+        let preferred = active.flatMap {map.windows[$0.windowKey]}
+        chosen = preferred.flatMap {map.current.contains($0) ? $0 : nil}
+            ?? map.ids.first(where:map.current.contains) ?? -1
+        filter()
+        if !rows.isEmpty {selection = pendingSteps % rows.count}
+        pendingSteps = 0
+        loadingPalette = false
+    }
     @Published var visits = [VisitKey:Date]()
     var all = [Tab]()
     @Published var overview:Bool {
@@ -99,15 +132,24 @@ class Model: ObservableObject {
             for (i,key) in Set(tabs.map{$0.windowKey}).sorted().enumerated() { numbers[key] = i+1 }
         }
         let available = desks.filter{groups[$0] != nil}
+        if query.isEmpty && map.ids.contains(chosen) {
+            choose(chosen)
+            return
+        }
         choose(available.contains(chosen) ? chosen : available.first(where:map.current.contains) ?? available.first ?? map.ids.first ?? 0)
     }
-    func refresh(_ message:String = "") {
-        guard !busy else {return}
+    func refresh(_ message:String = "", opening:Set<Int>? = nil, browser:String? = nil) {
+        guard !busy || (opening != nil && loadingPalette) else {return}
+        refreshID += 1
+        let request = refreshID
+        let date = Date()
+        if let opening {beginPalette(opening)}
         busy = true
         let scan = overview
         let previous = all
         note = "Recherche en cours…"
         DispatchQueue.global().async {
+            let active = browser.flatMap {try? execute($0,nil,"active").first}
             var results = [Tab](), errors = [String]()
             for browser in ["Safari","Google Chrome"] {
                 do { results += try execute(browser) } catch BrowserError.denied {errors.append(browser+" · Autoriser dans Automatisation")}
@@ -118,6 +160,7 @@ class Model: ObservableObject {
             }
             let snapshot = scan ? DeskMap.scan(results) : nil
             DispatchQueue.main.async { [results,errors] in
+                guard self.refreshID == request else {return}
                 if let snapshot {
                     self.map = snapshot
                     let live = Set(results.filter{$0.hidden != true}.map{$0.windowKey})
@@ -127,9 +170,18 @@ class Model: ObservableObject {
                     }
                 }
                 self.all = results
-                self.filter()
+                if let opening {
+                    if !opening.isEmpty {self.map.current = opening}
+                    self.finishPalette(active,at:date)
+                } else {self.filter()}
                 self.note = errors.isEmpty ? message : errors.joined(separator:" • ")
                 self.busy = false
+                if self.pendingReturn {
+                    self.pendingReturn = false
+                    if errors.isEmpty && delegate.panel.isVisible && delegate.panel.attachedSheet == nil {
+                        self.act(self.selection)
+                    }
+                }
             }
         }
     }
@@ -273,6 +325,9 @@ class Delegate:NSObject, NSApplicationDelegate {
     var item:NSStatusItem!
     var hot:EventHotKeyRef?
     func applicationDidFinishLaunching(_ n:Notification) {
+        NotificationCenter.default.addObserver(forName:NSWindow.didResignKeyNotification, object:panel, queue:.main) { [weak self] _ in
+            self?.m.pendingReturn = false
+        }
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
@@ -341,10 +396,10 @@ class Delegate:NSObject, NSApplicationDelegate {
                 }
             } else {
                 switch e.keyCode {
-                case 53: panel.orderOut(nil)
+                case 53: m.pendingReturn = false; panel.orderOut(nil)
                 case 125: m.selection = max(0,min(i+1,m.rows.count-1))
                 case 126: m.selection = max(0,i-1)
-                case 36,76: m.act(i)
+                case 36,76: if m.loadingPalette {m.pendingReturn = true} else {m.act(i)}
                 default:return e
                 }
             }
@@ -356,15 +411,17 @@ class Delegate:NSObject, NSApplicationDelegate {
         if !CommandLine.arguments.contains("--background") { show() }
     }
     @objc func show() {
-        if panel.attachedSheet != nil {return}
+        if panel.attachedSheet != nil || (m.busy && !m.loadingPalette) {return}
         if m.settings { m.finish(); NSApp.activate(); panel.makeKeyAndOrderFront(nil); return }
-        if panel.isKeyWindow {
-            if !m.rows.isEmpty {m.selection = (m.selection+1)%m.rows.count}
+        if panel.isKeyWindow || (panel.isVisible && m.loadingPalette) {
+            m.cycle()
             return
         }
-        m.sample()
-        m.chosen = -1
-        m.query = ""
+        // Capture the source desktop before our floating panel takes focus.
+        let source = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+        let browser = ["com.apple.Safari":"Safari","com.google.Chrome":"Google Chrome"][source]
+        let current = m.overview ? DeskMap.scan([]).current : []
+        m.refresh(opening:current,browser:browser)
 
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
@@ -377,7 +434,6 @@ class Delegate:NSObject, NSApplicationDelegate {
             zoom.timingFunction = CAMediaTimingFunction(name:.easeOut)
             panel.contentView?.layer?.add(zoom,forKey:"overview")
         }
-        m.refresh()
         if m.needsLogoChoice {askForLogos()}
     }
 }
@@ -415,6 +471,21 @@ if CommandLine.arguments.contains("--test") {
     precondition(model.rows == [copy,t] && model.groups[2] == [next,other])
     model.query = "ete"
     precondition(model.rows == [copy,t])
+    model.beginPalette([2])
+    model.finishPalette(other,at:Date(timeIntervalSince1970:400))
+    precondition(model.chosen == 2 && model.rows == [other,next] && model.selection == 0)
+    model.cycle()
+    precondition(model.rows[model.selection] == next)
+    model.cycle()
+    precondition(model.selection == 0)
+    model.beginPalette([1])
+    model.cycle()
+    model.finishPalette(t,at:Date(timeIntervalSince1970:500))
+    precondition(model.chosen == 1 && model.rows[model.selection] == copy)
+    model.map.ids.append(3)
+    model.beginPalette([3])
+    model.finishPalette(nil,at:Date())
+    precondition(model.chosen == 3 && model.rows.isEmpty)
     model.overview = false
     model.theme = .light
     let saved = Model(defaults:prefs)
