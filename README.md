@@ -43,3 +43,5 @@ node test.js
 The last command builds and checks a universal Ongli-Mac.zip. No signing credentials are required for local builds.
 
 Created by Aurélien Boyer.
+
+[MIT License](LICENSE) · [Website](https://aurelien-ideal.github.io/Ongli/)

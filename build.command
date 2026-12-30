@@ -9,6 +9,7 @@ swiftc -target "$arch-apple-macosx14.0" -module-cache-path "${TMPDIR:-/tmp}/ongl
 done
 lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$d/MacOS/Ongli"
 cp tabs.js $d/Resources/
+cp LICENSE "$d/Resources/LICENSE"
 cat > $d/Info.plist <<'PLIST'
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>Ongli</string>

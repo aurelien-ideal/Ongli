@@ -6,6 +6,7 @@ stage=$(mktemp -d)
 mkdir "$stage/Ongli"
 ditto --noextattr --norsrc Ongli.app "$stage/Ongli/Ongli.app"
 cp Installation.txt "$stage/Ongli/"
+cp LICENSE "$stage/Ongli/LICENSE"
 ditto -c -k --norsrc --keepParent "$stage/Ongli" "$stage/Ongli-Mac.zip"
 ditto -x -k "$stage/Ongli-Mac.zip" "$stage/check"
 app="$stage/check/Ongli/Ongli.app"
