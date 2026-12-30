@@ -41,18 +41,28 @@ func execute(_ browser:String, _ tab:Tab? = nil, _ action:String = "") throws ->
 }
 
 class Model: ObservableObject {
-    @Published var theme = Theme(rawValue:UserDefaults.standard.string(forKey:"theme") ?? "") ?? .sci {
-        didSet {UserDefaults.standard.set(theme.rawValue,forKey:"theme")}
+    let defaults: UserDefaults
+    init(defaults:UserDefaults = .standard) {
+        self.defaults = defaults
+        theme = Theme(rawValue:defaults.string(forKey:"theme") ?? "") ?? .sci
+        shortcut = Shortcut.read(defaults)
+        overview = defaults.object(forKey:"overview") as? Bool ?? true
+        logos = defaults.bool(forKey:"logos")
+        compact = defaults.bool(forKey:"compact")
     }
-    @Published var compact = UserDefaults.standard.bool(forKey:"compact") {
-        didSet { UserDefaults.standard.set(compact,forKey:"compact") }
+    var needsLogoChoice:Bool {defaults.object(forKey:"logos") == nil}
+    @Published var theme:Theme {
+        didSet {defaults.set(theme.rawValue,forKey:"theme")}
     }
-    @Published var shortcut = Shortcut.read()
+    @Published var compact:Bool {
+        didSet { defaults.set(compact,forKey:"compact") }
+    }
+    @Published var shortcut:Shortcut
     @Published var settings = false
     @Published var recording = false
     @Published var warning = ""
     func finish() { recording = false; settings = false; refresh() }
-    @Published var logos = UserDefaults.standard.bool(forKey:"logos") { didSet { UserDefaults.standard.set(logos,forKey:"logos") } }
+    @Published var logos:Bool { didSet { defaults.set(logos,forKey:"logos") } }
     @Published var query = "" { didSet { filter() } }
     @Published var rows = [Tab]()
     @Published var selection = 0
@@ -61,8 +71,8 @@ class Model: ObservableObject {
     var sampling = false
     @Published var visits = [VisitKey:Date]()
     var all = [Tab]()
-    @Published var overview = UserDefaults.standard.bool(forKey:"overview") {
-        didSet {UserDefaults.standard.set(overview,forKey:"overview")}
+    @Published var overview:Bool {
+        didSet {defaults.set(overview,forKey:"overview")}
     }
     @Published var chosen = -1
     var manual = [String:Int](), observed = [String:Int]()
@@ -79,7 +89,11 @@ class Model: ObservableObject {
     func filter() {
         let matches = all.filter{$0.matches(query)}
         guard overview else { rows = matches; selection = 0; return }
-        groups = Dictionary(grouping:matches,by:desk)
+        // Stable ordering preserves browser order for tabs with no observed visit.
+        let recent = matches.sorted {
+            (visits[VisitKey($0)] ?? .distantPast) > (visits[VisitKey($1)] ?? .distantPast)
+        }
+        groups = Dictionary(grouping:recent,by:desk)
         numbers.removeAll()
         for tabs in Dictionary(grouping:all,by:desk).values {
             for (i,key) in Set(tabs.map{$0.windowKey}).sorted().enumerated() { numbers[key] = i+1 }
@@ -190,12 +204,7 @@ struct Palette: View {
                 TextField("Titre, adresse ou navigateur",text:$m.query).textFieldStyle(.plain).focused($focus)
                 Button {
                     if m.logos { m.logos = false; return }
-                    let alert = NSAlert()
-                    alert.messageText = "Charger les logos des sites ?"
-                    alert.informativeText = "Ongli demandera les icônes aux sites HTTPS visibles, y compris en navigation privée. Ils verront ton adresse IP et l’heure de la demande. Ce choix sera mémorisé."
-                    alert.addButton(withTitle:"Annuler")
-                    alert.addButton(withTitle:"Activer")
-                    if alert.runModal() == .alertSecondButtonReturn { m.logos = true }
+                    delegate.askForLogos()
                 } label: { Label("Logos", systemImage:m.logos ? "checkmark.circle.fill":"circle").font(.callout) }
                 Button {m.toggleMode()} label:{Image(systemName:m.overview ? "list.bullet":"rectangle.3.group")}.buttonStyle(.plain).help(m.overview ? "Afficher la liste" : "Mission Control")
                 Button {m.refresh()} label:{Image(systemName:"arrow.clockwise")}.buttonStyle(.plain).help("Actualiser ⌘R")
@@ -347,6 +356,7 @@ class Delegate:NSObject, NSApplicationDelegate {
         if !CommandLine.arguments.contains("--background") { show() }
     }
     @objc func show() {
+        if panel.attachedSheet != nil {return}
         if m.settings { m.finish(); NSApp.activate(); panel.makeKeyAndOrderFront(nil); return }
         if panel.isKeyWindow {
             if !m.rows.isEmpty {m.selection = (m.selection+1)%m.rows.count}
@@ -368,13 +378,23 @@ class Delegate:NSObject, NSApplicationDelegate {
             panel.contentView?.layer?.add(zoom,forKey:"overview")
         }
         m.refresh()
+        if m.needsLogoChoice {askForLogos()}
     }
 }
 if CommandLine.arguments.contains("--test") {
     let t = Tab(browser:"Safari",win:"1",index:0,title:"Été",url:"https://example.org")
     precondition(t.matches("ete EXAMPLE saf") && !t.matches("Chrome"))
     let copy = Tab(browser:"Safari",win:"1",index:1,title:t.title,url:t.url)
-    let model = Model()
+    let suite = "OngliTest-" + UUID().uuidString
+    let prefs = UserDefaults(suiteName:suite)!
+    let model = Model(defaults:prefs)
+    precondition(model.overview && model.theme == .sci && model.shortcut == .standard)
+    precondition(!model.logos && model.needsLogoChoice)
+    model.logos = false
+    precondition(!Model(defaults:prefs).needsLogoChoice)
+    model.logos = true
+    precondition(Model(defaults:prefs).logos)
+    model.map = DeskMap(ids:[1,2],current:[1],windows:[t.windowKey:1])
     model.all = [t,copy]
     model.filter()
     precondition(model.summary == "2 onglets")
@@ -386,6 +406,20 @@ if CommandLine.arguments.contains("--test") {
     model.record(copy,at:Date(timeIntervalSince1970:200))
     model.record(copy,at:Date(timeIntervalSince1970:150))
     precondition(model.visits.count == 2 && model.visits[VisitKey(copy)]?.timeIntervalSince1970 == 200)
+    let other = Tab(browser:"Safari",win:"2",index:0,title:"Autre",url:"about:blank")
+    let next = Tab(browser:"Safari",win:"2",index:1,title:"Autre",url:"about:blank")
+    model.map.windows[other.windowKey] = 2
+    model.all += [other,next]
+    model.record(next,at:Date(timeIntervalSince1970:300))
+    model.query = ""
+    precondition(model.rows == [copy,t] && model.groups[2] == [next,other])
+    model.query = "ete"
+    precondition(model.rows == [copy,t])
+    model.overview = false
+    model.theme = .light
+    let saved = Model(defaults:prefs)
+    precondition(!saved.overview && saved.theme == .light)
+    prefs.removePersistentDomain(forName:suite)
     precondition(VisitBadge.label(121) == "2 min")
     let r = [0,0,800,600]
     var a = Tab(browser:"Google Chrome",win:"1",index:0,title:"Alpha",url:"about:blank",front:true,rect:r)

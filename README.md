@@ -25,9 +25,11 @@ Allow Automation for the browsers you want to use. Find Ongli in the menu bar un
 
 Ongli reads the titles and URLs exposed by running browsers, including accessible private tabs. Inactive Safari tab groups and saved groups that are closed are outside its scope. The frontmost browser is sampled about every two seconds. Recent visits are held in memory until quit. Settings persist locally. Selected tab details pass to a local osascript process as arguments.
 
-Site icons are off by default. Enabling them requests /favicon.ico directly from HTTPS sites, including potentially private ones. This can disclose your IP address and the timing of the request. No analytics or account is required.
+Ongli asks about site icons on first use and waits for your consent. Enabling them requests /favicon.ico directly from HTTPS sites, including potentially private ones. This can disclose your IP address and the timing of the request. No analytics or account is required.
 
-The optional desktop overview uses private SkyLight APIs and may break with macOS updates. Desktop assignments can be approximate, especially with identical Chrome windows. A right-click lets you associate a window with a desktop for this session. This does not move the window.
+Mission Control, the Sci-Fi theme and ⌥ Tab are the defaults. Within each desktop the most recently viewed tabs come first. Unseen tabs follow in browser order. Visit times reset when you quit.
+
+The desktop overview uses private SkyLight APIs and may break with macOS updates. Desktop assignments can be approximate, especially with identical Chrome windows. A right-click lets you associate a window with a desktop for this session. This does not move the window.
 
 ## Build and test
 

@@ -10,8 +10,8 @@ struct Shortcut: Codable, Equatable {
     let code, flags: UInt32
     let label: String
     static let standard = Shortcut(code:UInt32(kVK_Tab),flags:UInt32(optionKey),label:"⌥ Tab")
-    static func read() -> Shortcut {
-        guard let data = UserDefaults.standard.data(forKey:"shortcut"),
+    static func read(_ defaults:UserDefaults = .standard) -> Shortcut {
+        guard let data = defaults.data(forKey:"shortcut"),
               let value = try? JSONDecoder().decode(Self.self,from:data) else {return .standard}
         return value
     }
@@ -33,6 +33,18 @@ struct Shortcut: Codable, Equatable {
 }
 
 extension Delegate {
+    func askForLogos() {
+        guard panel.attachedSheet == nil else {return}
+        let alert = NSAlert()
+        alert.messageText = "Afficher les logos des sites dans Ongli ?"
+        alert.informativeText = "Ongli demandera les icônes aux sites HTTPS visibles, y compris en navigation privée. Les sites verront ton adresse IP et l’heure de la demande. Tu pourras changer ce choix avec le bouton Logos."
+        alert.addButton(withTitle:"Afficher les logos")
+        alert.addButton(withTitle:"Garder les initiales").keyEquivalent = "\u{1b}"
+        alert.beginSheetModal(for:panel) { [self] response in
+            m.logos = response == .alertFirstButtonReturn
+        }
+    }
+
     @objc func settings() {
         m.settings = true
         NSApp.activate()
@@ -52,7 +64,7 @@ extension Delegate {
             if let hot { UnregisterEventHotKey(hot) }
             hot = next
             m.shortcut = s
-            UserDefaults.standard.set(try? JSONEncoder().encode(s),forKey:"shortcut")
+            m.defaults.set(try? JSONEncoder().encode(s),forKey:"shortcut")
         }
         launcher.title = "Ouvrir Ongli     "+s.label
     }
