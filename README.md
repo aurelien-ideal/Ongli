@@ -12,7 +12,7 @@ Allow Automation for the browsers you want to use. Find Ongli in the menu bar un
 
 | Shortcut | Action |
 | --- | --- |
-| ⌥ Tab | Open on the current desktop. Press again to select the previous tab, then Return to switch |
+| ⌥ Tab | Open on the current desktop. Release to type a search. Press again to cycle through recently visited tabs across desktops. Release Option to switch or press Esc to cancel |
 | ↑ ↓ and Return | Select and open a tab |
 | ← → or Tab / ⇧ Tab | Change windows in the desktop overview |
 | ⌥ ← → | Change desktops in the overview |

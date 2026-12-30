@@ -63,7 +63,7 @@ class Model: ObservableObject {
     @Published var warning = ""
     func finish() { recording = false; settings = false; refresh() }
     @Published var logos:Bool { didSet { defaults.set(logos,forKey:"logos") } }
-    @Published var query = "" { didSet { filter() } }
+    @Published var query = "" { didSet { cancelCycle(); filter() } }
     @Published var rows = [Tab]()
     @Published var selection = 0
     @Published var note = ""
@@ -74,9 +74,48 @@ class Model: ObservableObject {
     var pendingReturn = false
     var refreshID = 0
 
+    @Published var cycling = false
+    var releaseKey:String {
+        shortcut.flags & UInt32(optionKey) != 0 ? "⌥" : shortcut.flags & UInt32(controlKey) != 0 ? "⌃" : "⌘"
+    }
+    var pendingRelease = false
+    private var history = [Tab]()
+    private var origin:VisitKey?
+
+    func cancelCycle() {
+        cycling = false
+        pendingSteps = 0
+        pendingRelease = false
+        history.removeAll()
+    }
     func cycle() {
-        if loadingPalette {pendingSteps += 1}
-        else if !rows.isEmpty {selection = (selection+1)%rows.count}
+        cycling = true
+        if loadingPalette {pendingSteps += 1; return}
+        advance(1)
+    }
+    private func advance(_ steps:Int) {
+        let start = history.isEmpty
+        if start {
+            history = all.filter { $0.matches(query) && visits[VisitKey($0)] != nil }
+                .sorted { visits[VisitKey($0)]! > visits[VisitKey($1)]! }
+        }
+        let current = start ? origin : (rows.indices.contains(selection) ? VisitKey(rows[selection]) : nil)
+        let index = history.firstIndex {VisitKey($0) == current}
+        guard !history.isEmpty, history.count > 1 || index == nil else {
+            cancelCycle()
+            note = "Aucun autre onglet consulté depuis le lancement"
+            return
+        }
+        let target = history[((index ?? -1)+steps)%history.count]
+        if overview {choose(desk(target))}
+        guard let row = rows.firstIndex(of:target) else {cancelCycle(); return}
+        selection = row
+    }
+    func released() -> Bool {
+        guard cycling else {return false}
+        if loadingPalette {pendingRelease = true; return false}
+        cancelCycle()
+        return rows.indices.contains(selection)
     }
     func beginPalette(_ current:Set<Int>) {
         pendingSteps = 0
@@ -98,9 +137,11 @@ class Model: ObservableObject {
         chosen = preferred.flatMap {map.current.contains($0) ? $0 : nil}
             ?? map.ids.first(where:map.current.contains) ?? -1
         filter()
-        if !rows.isEmpty {selection = pendingSteps % rows.count}
-        pendingSteps = 0
+        origin = active.map(VisitKey.init)
         loadingPalette = false
+        if pendingSteps > 0 { advance(pendingSteps) }
+        pendingSteps = 0
+        if pendingRelease && released() {pendingReturn = true}
     }
     @Published var visits = [VisitKey:Date]()
     var all = [Tab]()
@@ -172,9 +213,12 @@ class Model: ObservableObject {
                 self.all = results
                 if let opening {
                     if !opening.isEmpty {self.map.current = opening}
+                    if !errors.isEmpty {self.cancelCycle(); self.pendingReturn = false}
                     self.finishPalette(active,at:date)
                 } else {self.filter()}
-                self.note = errors.isEmpty ? message : errors.joined(separator:" • ")
+                if opening == nil || self.note == "Recherche en cours…" || !errors.isEmpty {
+                    self.note = errors.isEmpty ? message : errors.joined(separator:" • ")
+                }
                 self.busy = false
                 if self.pendingReturn {
                     self.pendingReturn = false
@@ -190,6 +234,7 @@ class Model: ObservableObject {
         act(i,close:close)
     }
     func act(_ i:Int, close:Bool = false) {
+        cancelCycle()
         guard !busy, rows.indices.contains(i) else {return}
         let t = rows[i]
         if close {
@@ -311,7 +356,8 @@ struct Palette: View {
                 Text(m.summary).bold().monospacedDigit()
                     .help("Tous bureaux confondus, hors groupes Safari inactifs")
                 Spacer()
-                Text("↑ ↓  Sélection    ↩  Ouvrir    ⌘C  Copier l’URL    ⌘W  Fermer    esc  Masquer")
+                Text(m.cycling ? "Tous bureaux    Relâche \(m.releaseKey) pour ouvrir    Échap  Annuler" :
+                     "\(m.shortcut.label) encore : onglet précédent    ↩  Ouvrir    ⌘W  Fermer    esc  Masquer")
             }.font(.caption).foregroundStyle(.secondary).padding(14)
         }.animation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(duration:0.32),value:m.overview)
         .frame(width:754,height:480).onAppear {focus = true}
@@ -324,9 +370,27 @@ class Delegate:NSObject, NSApplicationDelegate {
     let launcher = NSMenuItem()
     var item:NSStatusItem!
     var hot:EventHotKeyRef?
+    private var releaseTimer:Timer?
+    private var hotKeyDown = false
+    func hotKey(_ pressed:Bool) {
+        if !pressed {hotKeyDown = false; return}
+        guard !hotKeyDown else {return}
+        hotKeyDown = true
+        show()
+    }
+    func checkRelease(_ flags:NSEvent.ModifierFlags) {
+        guard m.cycling else {releaseTimer?.invalidate(); return}
+        let held = m.shortcut.flags & UInt32(optionKey) != 0 ? flags.contains(.option)
+            : m.shortcut.flags & UInt32(controlKey) != 0 ? flags.contains(.control) : flags.contains(.command)
+        guard !held else {return}
+        releaseTimer?.invalidate()
+        guard panel.isVisible, !m.settings, panel.attachedSheet == nil else {m.cancelCycle();return}
+        if m.released() {m.act(m.selection)}
+    }
     func applicationDidFinishLaunching(_ n:Notification) {
         NotificationCenter.default.addObserver(forName:NSWindow.didResignKeyNotification, object:panel, queue:.main) { [weak self] _ in
             self?.m.pendingReturn = false
+            self?.m.cancelCycle()
         }
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
@@ -338,8 +402,17 @@ class Delegate:NSObject, NSApplicationDelegate {
         panel.center()
         item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName:"rectangle.stack.fill",accessibilityDescription:"Ongli")
-        var spec = EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(),{_,_,_ in delegate.show(); return noErr},1,&spec,nil,nil)
+        var specs = [kEventHotKeyPressed,kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32($0))
+        }
+        InstallEventHandler(GetApplicationEventTarget(),{_,event,_ in
+            delegate.hotKey(GetEventKind(event) == UInt32(kEventHotKeyPressed))
+            return noErr
+        },2,&specs,nil,nil)
+        NSEvent.addLocalMonitorForEvents(matching:.flagsChanged) { [weak self] event in
+            self?.checkRelease(event.modifierFlags)
+            return event
+        }
         let menu = NSMenu()
         launcher.action = #selector(show)
         launcher.target = self
@@ -351,6 +424,7 @@ class Delegate:NSObject, NSApplicationDelegate {
         item.menu = menu
         NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [self] e in
             guard (e.window === panel || panel.isKeyWindow), panel.attachedSheet == nil, NSApp.modalWindow == nil else {return e}
+            if m.cycling && e.keyCode != UInt16(m.shortcut.code) {m.cancelCycle()}
             if m.settings {
                 if e.keyCode == 53 {
                     if m.recording { m.recording = false } else { m.finish() }
@@ -414,7 +488,16 @@ class Delegate:NSObject, NSApplicationDelegate {
         if panel.attachedSheet != nil || (m.busy && !m.loadingPalette) {return}
         if m.settings { m.finish(); NSApp.activate(); panel.makeKeyAndOrderFront(nil); return }
         if panel.isKeyWindow || (panel.isVisible && m.loadingPalette) {
+            guard hotKeyDown else {return}
             m.cycle()
+            releaseTimer?.invalidate()
+            // A quick release may predate the panel receiving modifier events.
+            if m.cycling {
+                releaseTimer = Timer.scheduledTimer(withTimeInterval:0.03,repeats:true) { [weak self] timer in
+                    guard let self, self.m.cycling, !self.m.pendingRelease else {timer.invalidate(); return}
+                    self.checkRelease(NSEvent.modifierFlags)
+                }
+            }
             return
         }
         // Capture the source desktop before our floating panel takes focus.
@@ -474,14 +557,20 @@ if CommandLine.arguments.contains("--test") {
     model.beginPalette([2])
     model.finishPalette(other,at:Date(timeIntervalSince1970:400))
     precondition(model.chosen == 2 && model.rows == [other,next] && model.selection == 0)
+    precondition(!model.released())
     model.cycle()
     precondition(model.rows[model.selection] == next)
     model.cycle()
-    precondition(model.selection == 0)
+    precondition(model.chosen == 1 && model.rows[model.selection] == copy)
+    model.cycle()
+    model.cycle()
+    precondition(model.chosen == 2 && model.rows[model.selection] == other)
+    precondition(model.released() && !model.released())
     model.beginPalette([1])
     model.cycle()
+    precondition(!model.released())
     model.finishPalette(t,at:Date(timeIntervalSince1970:500))
-    precondition(model.chosen == 1 && model.rows[model.selection] == copy)
+    precondition(model.pendingReturn && model.chosen == 2 && model.rows[model.selection] == other)
     model.map.ids.append(3)
     model.beginPalette([3])
     model.finishPalette(nil,at:Date())

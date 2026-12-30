@@ -73,7 +73,7 @@ extension Delegate {
 struct Preferences: View {
     @ObservedObject var m:Model
     var body: some View {
-        VStack(alignment:.leading,spacing:17) {
+        VStack(alignment:.leading,spacing:12) {
             HStack {
                 Image(systemName:"rectangle.stack.fill").font(.largeTitle).foregroundStyle(.teal)
                 VStack(alignment:.leading) {
@@ -115,6 +115,8 @@ struct Preferences: View {
                 Button(m.recording ? "Tape le raccourci…" : m.shortcut.label) {m.recording.toggle();m.warning = ""}
                 Button("Rétablir ⌥ Tab") {delegate.install(.standard)}
             }
+            Text("Une fois pour rechercher. Répète le raccourci pour parcourir les onglets récents sur tous les bureaux, puis relâche \(m.releaseKey) pour ouvrir. Échap annule.")
+                .font(.callout).fixedSize(horizontal:false,vertical:true)
             Text(m.warning.isEmpty ? "Clique sur le raccourci puis combine ⌃, ⌥ ou ⌘ avec une lettre, Tab ou Espace. Échap annule." : m.warning)
                 .font(.callout).foregroundStyle(.secondary)
             Spacer(minLength:0)
