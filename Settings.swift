@@ -84,6 +84,7 @@ struct Preferences: View {
                 Button("Terminé") { m.finish() }.buttonStyle(.borderedProminent)
             }
             Divider()
+            ScrollView { VStack(alignment:.leading,spacing:15) {
             Text("Apparence").font(.headline)
             HStack(spacing:12) {
                 ForEach(Theme.allCases,id:\.self) { theme in
@@ -119,8 +120,10 @@ struct Preferences: View {
                 .font(.callout).fixedSize(horizontal:false,vertical:true)
             Text(m.warning.isEmpty ? "Clique sur le raccourci puis combine ⌃, ⌥ ou ⌘ avec une lettre, Tab ou Espace. Échap annule." : m.warning)
                 .font(.callout).foregroundStyle(.secondary)
-            Spacer(minLength:0)
-        }.padding(32)
+            Divider()
+            KeyboardSettings(m:m)
+            }.padding(.horizontal,6).padding(.bottom,12) }
+        }.padding(24)
     }
 }
 

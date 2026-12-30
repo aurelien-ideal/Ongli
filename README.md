@@ -21,7 +21,17 @@ Allow Automation for the browsers you want to use. Find Ongli in the menu bar un
 | ⌘ R | Refresh |
 | Esc | Hide the palette |
 
+## Living keyboard
+
+The default adaptive guide starts with all shortcuts visible. After three successful uses of a gesture, its label recedes when inactive. The footer becomes compact and the active shortcut lights up. Recent history gets its own release prompt. In **Réglages → Clavier vivant**, choose adaptive, always visible, compact or off. You can also reset learning, adjust the glow or reduce motion.
+
+| [Mint · Tabs](docs/keyboard-green.png) | [Cyan · Windows](docs/keyboard-cyan.png) | [Violet · History](docs/keyboard-violet.png) |
+| --- | --- | --- |
+| ![Tab selection](docs/keyboard-green.png) | ![Window navigation](docs/keyboard-cyan.png) | ![Release to open](docs/keyboard-violet.png) |
+
 ## Scope and privacy
+
+Keyboard learning stores only three local counters, capped at three each. It does not save keystrokes or search terms.
 
 Ongli reads the titles and URLs exposed by running browsers, including accessible private tabs. Inactive Safari tab groups and saved groups that are closed are outside its scope. The frontmost browser is sampled about every two seconds. Recent visits are held in memory until quit. Settings persist locally. Selected tab details pass to a local osascript process as arguments.
 

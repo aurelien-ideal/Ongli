@@ -163,8 +163,8 @@ struct DeskCard: View {
                 }.font(.callout)
             }.frame(width:166,height:111)
             .background(Color.secondary.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
-            .overlay(RoundedRectangle(cornerRadius:12).stroke(selected ? Color.cyan : Color.secondary.opacity(0.25),lineWidth:selected ? 2:1).shadow(color:selected ? .cyan:.clear,radius:4))
-            .scaleEffect(selected || reduce ? 1:0.96).animation(reduce ? nil:.spring(duration:0.28),value:selected)
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(selected ? (m.cycling ? GestureGroup.history.tint : Color.cyan) : Color.secondary.opacity(0.25),lineWidth:selected ? 2:1).shadow(color:selected ? (m.cycling ? GestureGroup.history.tint : Color.cyan):.clear,radius:4*m.glow))
+            .scaleEffect(selected || reduce || m.lessMotion ? 1:0.96).animation(reduce || m.lessMotion ? nil:.spring(duration:0.28),value:selected)
         }.buttonStyle(.plain).disabled(tabs.isEmpty)
     }
 }
@@ -180,7 +180,7 @@ struct DeskStrip:View {
                     }.padding(.horizontal,16).padding(.vertical,9)
                 }.onChange(of:m.chosen,initial:true) {_,id in
                     guard m.map.ids.contains(id) else {return}
-                    withAnimation(reduce ? nil:.easeInOut(duration:0.2)){reader.scrollTo(id,anchor:.center)}
+                    withAnimation(reduce || m.lessMotion ? nil:.easeInOut(duration:0.2)){reader.scrollTo(id,anchor:.center)}
                 }
             }.frame(height:130)
             HStack {
@@ -194,7 +194,7 @@ struct DeskStrip:View {
                         .help(id == 0 ? "Fenêtres sans bureau confirmé · Clic droit pour associer" : "Fenêtres masquées")
                     }
                 }
-                Text("← →  Fenêtre    ·    ⌥ ← →  Bureau").font(.caption)
+                Text("⌥ ← →  Bureau").font(.caption)
             }.padding(.horizontal,18).padding(.bottom,5)
         }
     }

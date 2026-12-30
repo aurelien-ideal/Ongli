@@ -41,9 +41,21 @@ func execute(_ browser:String, _ tab:Tab? = nil, _ action:String = "") throws ->
 }
 
 class Model: ObservableObject {
+    @Published var keyMode:KeyMode {didSet {defaults.set(keyMode.rawValue,forKey:"keyboardMode")}}
+    @Published var lessMotion:Bool {didSet {defaults.set(lessMotion,forKey:"lessMotion")}}
+    @Published var glow:Double {didSet {defaults.set(glow,forKey:"keyGlow")}}
+    @Published var practice:[String:Int]
+    @Published var gesture:GestureGroup = .windows
+    @Published var pressed:UInt16?
+    var flashID = 0
+    var historyOpening = false
     let defaults: UserDefaults
     init(defaults:UserDefaults = .standard) {
         self.defaults = defaults
+        keyMode = KeyMode(rawValue:defaults.string(forKey:"keyboardMode") ?? "") ?? .adaptive
+        practice = defaults.dictionary(forKey:"keyboardPractice") as? [String:Int] ?? [:]
+        lessMotion = defaults.bool(forKey:"lessMotion")
+        glow = defaults.object(forKey:"keyGlow") as? Double ?? 0.8
         theme = Theme(rawValue:defaults.string(forKey:"theme") ?? "") ?? .sci
         shortcut = Shortcut.read(defaults)
         overview = defaults.object(forKey:"overview") as? Bool ?? true
@@ -83,6 +95,7 @@ class Model: ObservableObject {
     private var origin:VisitKey?
 
     func cancelCycle() {
+        if cycling {gesture = .windows; pressed = nil}
         cycling = false
         pendingSteps = 0
         pendingRelease = false
@@ -120,6 +133,9 @@ class Model: ObservableObject {
     func beginPalette(_ current:Set<Int>) {
         pendingSteps = 0
         pendingReturn = false
+        historyOpening = false
+        gesture = .windows
+        pressed = nil
         loadingPalette = true
         map.current = current
         chosen = map.ids.first(where:current.contains) ?? -1
@@ -141,7 +157,7 @@ class Model: ObservableObject {
         loadingPalette = false
         if pendingSteps > 0 { advance(pendingSteps) }
         pendingSteps = 0
-        if pendingRelease && released() {pendingReturn = true}
+        if pendingRelease && released() {pendingReturn = true; historyOpening = true}
     }
     @Published var visits = [VisitKey:Date]()
     var all = [Tab]()
@@ -254,8 +270,25 @@ class Model: ObservableObject {
     }
     private func perform(_ t: Tab, close: Bool) {
         busy = true
+        let fromHistory = historyOpening && !close
+        historyOpening = false
         // Dismiss before handing focus to the browser. Never hide a newly reopened palette.
-        if !close { delegate.panel.orderOut(nil) }
+        if fromHistory && motion && keyMode != .off {
+                delegate.panel.contentView?.wantsLayer = true
+                let zoom = CABasicAnimation(keyPath:"transform.scale")
+                zoom.fromValue = 1.0
+                zoom.toValue = 1.035
+                zoom.duration = 0.1
+                delegate.panel.contentView?.layer?.add(zoom,forKey:"exit")
+                DispatchQueue.main.asyncAfter(deadline:.now()+0.09) {
+                    self.completeAction(t,close:false,fromHistory:true)
+                }
+                return
+        }
+        completeAction(t,close:close,fromHistory:fromHistory)
+    }
+    private func completeAction(_ t:Tab, close:Bool, fromHistory:Bool) {
+        if !close {delegate.panel.orderOut(nil)}
         DispatchQueue.global().async {
             let failure: String?
             do {
@@ -281,6 +314,7 @@ class Model: ObservableObject {
                 }
                 else if close {self.refresh()}
                 else {
+                    if fromHistory {self.learn(.history)}
                     self.record(t,at:Date())
                     if self.overview && t.browser == "Google Chrome" {
                         DispatchQueue.main.asyncAfter(deadline:.now()+0.65) {self.sample()}
@@ -294,6 +328,7 @@ class Model: ObservableObject {
 struct Palette: View {
     @ObservedObject var m:Model
     @FocusState var focus:Bool
+    @Namespace var highlight
     var body: some View {
         VStack(spacing:0) {
             HStack {
@@ -303,6 +338,8 @@ struct Palette: View {
                     if m.logos { m.logos = false; return }
                     delegate.askForLogos()
                 } label: { Label("Logos", systemImage:m.logos ? "checkmark.circle.fill":"circle").font(.callout) }
+                Text(m.summary).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .help("Tous bureaux confondus, hors groupes Safari inactifs")
                 Button {m.toggleMode()} label:{Image(systemName:m.overview ? "list.bullet":"rectangle.3.group")}.buttonStyle(.plain).help(m.overview ? "Afficher la liste" : "Mission Control")
                 Button {m.refresh()} label:{Image(systemName:"arrow.clockwise")}.buttonStyle(.plain).help("Actualiser ⌘R")
                 Button {delegate.settings()} label:{Image(systemName:"gearshape")}.buttonStyle(.plain).help("Réglages…")
@@ -335,7 +372,16 @@ struct Palette: View {
                                 Button {m.actVisible(t,close:true)} label:{
                                     Image(systemName:"xmark.circle").frame(width:26,height:26).contentShape(Rectangle())
                                 }.buttonStyle(.plain).accessibilityLabel("Fermer cet onglet").help("Fermer cet onglet")
-                            }.padding(m.compact ? 4 : 10).background(i == m.selection ? (m.theme == .sci ? Color.cyan : Color.teal).opacity(0.19):Color.clear,in:RoundedRectangle(cornerRadius:10))
+                            }.padding(m.compact ? 4 : 10)
+                            .background {
+                                if i == m.selection {
+                                    RoundedRectangle(cornerRadius:10).fill(m.keyColor.opacity(0.19))
+                                        .overlay(alignment:.leading) {
+                                            Capsule().fill(m.keyColor).frame(width:4).padding(.vertical,4)
+                                        }
+                                        .matchedGeometryEffect(id:"selection",in:highlight)
+                                }
+                            }
                             .contextMenu {
                                 if m.overview {
                                     Text("Associer cette fenêtre dans Ongli")
@@ -352,14 +398,9 @@ struct Palette: View {
                 }
             }
             Divider()
-            HStack {
-                Text(m.summary).bold().monospacedDigit()
-                    .help("Tous bureaux confondus, hors groupes Safari inactifs")
-                Spacer()
-                Text(m.cycling ? "Tous bureaux    Relâche \(m.releaseKey) pour ouvrir    Échap  Annuler" :
-                     "\(m.shortcut.label) encore : onglet précédent    ↩  Ouvrir    ⌘W  Fermer    esc  Masquer")
-            }.font(.caption).foregroundStyle(.secondary).padding(14)
-        }.animation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(duration:0.32),value:m.overview)
+            LivingKeyboard(m:m)
+        }.animation(m.motion ? .spring(duration:0.32):nil,value:m.overview)
+        .animation(m.motion ? .easeInOut(duration:0.16):nil,value:m.gesture)
         .frame(width:754,height:480).onAppear {focus = true}
         .onReceive(NotificationCenter.default.publisher(for:NSWindow.didBecomeKeyNotification)) {_ in focus = true}
     }
@@ -373,7 +414,7 @@ class Delegate:NSObject, NSApplicationDelegate {
     private var releaseTimer:Timer?
     private var hotKeyDown = false
     func hotKey(_ pressed:Bool) {
-        if !pressed {hotKeyDown = false; return}
+        if !pressed {hotKeyDown = false; if m.gesture == .history {m.pressed = nil}; return}
         guard !hotKeyDown else {return}
         hotKeyDown = true
         show()
@@ -385,7 +426,10 @@ class Delegate:NSObject, NSApplicationDelegate {
         guard !held else {return}
         releaseTimer?.invalidate()
         guard panel.isVisible, !m.settings, panel.attachedSheet == nil else {m.cancelCycle();return}
-        if m.released() {m.act(m.selection)}
+        if m.released() {
+            m.historyOpening = true
+            m.act(m.selection)
+        }
     }
     func applicationDidFinishLaunching(_ n:Notification) {
         NotificationCenter.default.addObserver(forName:NSWindow.didResignKeyNotification, object:panel, queue:.main) { [weak self] _ in
@@ -409,6 +453,10 @@ class Delegate:NSObject, NSApplicationDelegate {
             delegate.hotKey(GetEventKind(event) == UInt32(kEventHotKeyPressed))
             return noErr
         },2,&specs,nil,nil)
+        NSEvent.addLocalMonitorForEvents(matching:.keyUp) { [weak self] event in
+            self?.m.lift(event.keyCode)
+            return event
+        }
         NSEvent.addLocalMonitorForEvents(matching:.flagsChanged) { [weak self] event in
             self?.checkRelease(event.modifierFlags)
             return event
@@ -439,16 +487,16 @@ class Delegate:NSObject, NSApplicationDelegate {
             }
             if e.modifierFlags.contains(.command), e.charactersIgnoringModifiers == "," { settings(); return nil }
             if m.overview && e.keyCode == 48 && e.modifierFlags.intersection([.command,.option,.control]).isEmpty {
-                m.stepWindow(e.modifierFlags.contains(.shift) ? -1 : 1)
+                m.press(48,.windows) {m.stepWindow(e.modifierFlags.contains(.shift) ? -1 : 1)}
                 return nil
             }
             if m.overview && [123,124].contains(e.keyCode) &&
                 e.modifierFlags.intersection([.option,.command,.shift,.control]).isEmpty {
-                m.stepWindow(e.keyCode == 123 ? -1 : 1)
+                m.press(e.keyCode,.windows) {m.stepWindow(e.keyCode == 123 ? -1 : 1)}
                 return nil
             }
             if m.overview && e.modifierFlags.contains(.option) && [123,124].contains(e.keyCode) {
-                m.step(e.keyCode == 123 ? -1 : 1)
+                m.press(e.keyCode,.windows) {m.step(e.keyCode == 123 ? -1 : 1)}
                 return nil
             }
             let i = m.selection
@@ -471,8 +519,8 @@ class Delegate:NSObject, NSApplicationDelegate {
             } else {
                 switch e.keyCode {
                 case 53: m.pendingReturn = false; panel.orderOut(nil)
-                case 125: m.selection = max(0,min(i+1,m.rows.count-1))
-                case 126: m.selection = max(0,i-1)
+                case 125: m.press(125,.tabs) {m.selection = max(0,min(i+1,m.rows.count-1))}
+                case 126: m.press(126,.tabs) {m.selection = max(0,i-1)}
                 case 36,76: if m.loadingPalette {m.pendingReturn = true} else {m.act(i)}
                 default:return e
                 }
@@ -489,6 +537,8 @@ class Delegate:NSObject, NSApplicationDelegate {
         if m.settings { m.finish(); NSApp.activate(); panel.makeKeyAndOrderFront(nil); return }
         if panel.isKeyWindow || (panel.isVisible && m.loadingPalette) {
             guard hotKeyDown else {return}
+            m.gesture = .history
+            m.pressed = UInt16(m.shortcut.code)
             m.cycle()
             releaseTimer?.invalidate()
             // A quick release may predate the panel receiving modifier events.
@@ -508,7 +558,7 @@ class Delegate:NSObject, NSApplicationDelegate {
 
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
-        if m.overview && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if m.overview && m.motion {
             panel.contentView?.wantsLayer = true
             let zoom = CABasicAnimation(keyPath:"transform.scale")
             zoom.fromValue = 0.9
@@ -527,6 +577,23 @@ if CommandLine.arguments.contains("--test") {
     let suite = "OngliTest-" + UUID().uuidString
     let prefs = UserDefaults(suiteName:suite)!
     let model = Model(defaults:prefs)
+    precondition(model.keyMode == .adaptive && model.expanded)
+    model.press(125,.tabs) {}
+    precondition(model.practice.isEmpty)
+    for _ in 0..<3 { model.learn(.tabs) }
+    precondition(!model.expanded && model.learned(.tabs) && !model.learned(.history))
+    let trained = Model(defaults:prefs)
+    precondition(trained.learned(.tabs))
+    trained.keyMode = .full
+    precondition(trained.expanded)
+    trained.keyMode = .compact
+    trained.lessMotion = true
+    trained.glow = 0.3
+    let restored = Model(defaults:prefs)
+    precondition(!restored.expanded && !restored.motion && restored.glow == 0.3)
+    restored.keyMode = .adaptive
+    restored.resetPractice()
+    precondition(Model(defaults:prefs).expanded)
     precondition(model.overview && model.theme == .sci && model.shortcut == .standard)
     precondition(!model.logos && model.needsLogoChoice)
     model.logos = false
