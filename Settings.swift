@@ -71,7 +71,7 @@ extension Delegate {
 }
 
 struct Preferences: View {
-    private static let paypalURL = URL(string:"https://paypal.me/aurelienboyer")
+    static let paypalURL = URL(string:"https://paypal.me/aurelienboyer")
     @ObservedObject var updates = ReleaseCheck.shared
     @ObservedObject var m:Model
     var body: some View {

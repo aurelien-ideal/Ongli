@@ -435,6 +435,36 @@ class Delegate:NSObject, NSApplicationDelegate {
             m.act(m.selection)
         }
     }
+    @objc func aboutOngli() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(options:[
+            .applicationName:"Ongli",
+            .applicationVersion:ReleaseCheck.shared.installed,
+            .init(rawValue:"Copyright"):"Une création d’Aurélien Boyer"
+        ])
+    }
+    @objc func checkUpdates() {
+        settings()
+        ReleaseCheck.shared.check(manual:true)
+    }
+    @objc func supportOngli() {
+        if let url = Preferences.paypalURL { NSWorkspace.shared.open(url) }
+    }
+    func statusMenu() -> NSMenu {
+        let menu = NSMenu()
+        launcher.action = #selector(show)
+        launcher.target = self
+        menu.addItem(launcher)
+        menu.addItem(.separator())
+        menu.addItem(withTitle:"À propos d’Ongli", action:#selector(aboutOngli), keyEquivalent:"").target = self
+        menu.addItem(withTitle:"Rechercher les mises à jour…", action:#selector(checkUpdates), keyEquivalent:"").target = self
+        menu.addItem(withTitle:"Réglages…",action:#selector(settings),keyEquivalent:",").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle:"☕ Offrir un café", action:#selector(supportOngli), keyEquivalent:"").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle:"Quitter Ongli",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        return menu
+    }
     func applicationDidFinishLaunching(_ n:Notification) {
         NotificationCenter.default.addObserver(forName:NSWindow.didResignKeyNotification, object:panel, queue:.main) { [weak self] _ in
             self?.m.pendingReturn = false
@@ -466,14 +496,8 @@ class Delegate:NSObject, NSApplicationDelegate {
             self?.checkRelease(event.modifierFlags)
             return event
         }
-        let menu = NSMenu()
-        launcher.action = #selector(show)
-        launcher.target = self
-        menu.addItem(launcher)
+        let menu = statusMenu()
         install(m.shortcut)
-        menu.addItem(withTitle:"Réglages…",action:#selector(settings),keyEquivalent:",").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle:"Quitter Ongli",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         item.menu = menu
         NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [self] e in
             guard (e.window === panel || panel.isKeyWindow), panel.attachedSheet == nil, NSApp.modalWindow == nil else {return e}
@@ -696,5 +720,16 @@ if CommandLine.arguments.contains("--check") {
 }
 let app = NSApplication.shared
 let delegate = Delegate()
+if CommandLine.arguments.contains("--test-menu") {
+    let menu = delegate.statusMenu()
+    let actions = menu.items.filter { $0.action != nil }.compactMap { $0.action }
+    precondition(actions == [#selector(Delegate.show), #selector(Delegate.aboutOngli),
+        #selector(Delegate.checkUpdates), #selector(Delegate.settings),
+        #selector(Delegate.supportOngli), #selector(NSApplication.terminate(_:))])
+    precondition(menu.items.filter { $0.action != nil }.prefix(5).allSatisfy { $0.target === delegate })
+    precondition(Preferences.paypalURL?.host == "paypal.me")
+    print("Menu OK", ReleaseCheck.shared.installed)
+    exit(0)
+}
 app.delegate = delegate
 app.run()

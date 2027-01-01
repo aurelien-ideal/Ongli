@@ -1,4 +1,4 @@
-ONGLI 1.11.0   •   Une création d’Aurélien Boyer
+ONGLI 1.12.0   •   Une création d’Aurélien Boyer
 
 Mac Intel ou Apple Silicon, macOS Sonoma 14 ou supérieur.
 
@@ -6,7 +6,7 @@ Mac Intel ou Apple Silicon, macOS Sonoma 14 ou supérieur.
 2. Le ZIP officiel de la page GitHub Releases contient Ongli signée par IDEAL CONNAISSANCES SAS et notarisée par Apple. Les compilations locales utilisent une signature locale.
 3. Autorise Ongli à contrôler Safari et Google Chrome pour lister, activer et fermer des onglets. Ces autorisations se gèrent dans Confidentialité et sécurité → Automatisation.
 4. Appuie sur ⌥ Tab, tape quelques lettres puis Entrée. ⌘W demande confirmation avant fermeture. La roue dentée permet de changer de raccourci et de thème. L’icône des rectangles superposés dans la barre des menus permet de quitter.
-5. Dans Ongli, clique sur la roue dentée pour voir la version et le bouton « Vérifier maintenant ».
+5. Dans la barre des menus, clique sur les rectangles superposés puis sur « À propos d’Ongli » pour voir la version ou « Rechercher les mises à jour… » pour lancer la vérification.
 
 Ongli observe l’onglet au premier plan environ toutes les deux secondes, y compris les onglets privés accessibles. Les heures de consultation restent en mémoire jusqu’à la fermeture de l’application. Activer les logos envoie une demande d’icône aux sites HTTPS visibles. Au premier affichage, choisis si tu veux les activer. Le bouton Logos permet de modifier ce choix.
 

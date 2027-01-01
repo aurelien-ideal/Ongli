@@ -16,8 +16,8 @@ cat > $d/Info.plist <<'PLIST'
 <key>CFBundleName</key><string>Ongli</string>
 <key>CFBundleIdentifier</key><string>local.aurelien.ongli</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>15</string>
-<key>CFBundleShortVersionString</key><string>1.11.0</string>
+<key>CFBundleVersion</key><string>16</string>
+<key>CFBundleShortVersionString</key><string>1.12.0</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHumanReadableCopyright</key><string>Une création d’Aurélien Boyer</string>
 <key>LSUIElement</key><true/>
