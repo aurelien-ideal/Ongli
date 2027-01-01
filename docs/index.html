@@ -1,26 +1,83 @@
 <!doctype html>
-<html lang="fr">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ongli — Retrouvez vos onglets sur Mac</title>
-<meta name="description" content="Un raccourci pour retrouver vos onglets Safari et Chrome sur tous vos bureaux macOS.">
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ongli — Mission Control pour vos onglets Mac</title>
+<meta name="description" content="Retrouvez vos onglets Safari et Chrome sur vos bureaux Mac avec ⌥ Tab. Gratuit et open source.">
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:1100px;padding:32px 5%;font:17px/1.5 system-ui;color:#eef8ff;background:radial-gradient(ellipse at 68% 28%,#103650,transparent 58%),#040b19}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}a{color:#7bedff;text-underline-offset:5px}header b{font-size:26px}header b:before{content:'◉';color:#44e8ff;margin-right:10px}main{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center;padding:11vh 0}h1{font-size:clamp(42px,5vw,68px);line-height:1.04;letter-spacing:-.055em;margin:0}p,small,footer{color:#b4c6df}main a{display:inline-block;background:#69ecff;color:#031326;padding:14px 21px;border-radius:12px;text-decoration:none;font-weight:700;margin:12px 0}small{display:block;font-size:14px}section{border:1px solid #65ebff;border-radius:20px;box-shadow:0 0 42px #23dcff22,inset 0 0 10px #23dcff33;background:#061125;padding:18px;font-size:15px}.row{padding:14px 8px;border-top:1px solid #213649}.row:first-child{border:0;font-size:21px;color:#95faff}.row strong{flex:1}.row.selected{background:#104158;border-radius:10px}kbd{background:#23344b;padding:3px 7px;border-radius:6px;font:14px system-ui}footer{margin-top:42px;border-top:1px solid #213649;padding-top:20px;font-size:14px;flex-wrap:wrap}@media(max-width:800px){main{display:block;padding:55px 0 24px}section{margin-top:40px}}
+*{box-sizing:border-box}body{margin:0;background:#f7f8f3;color:#102e2a;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:inherit;text-underline-offset:4px}header,nav,.brand,.controls,footer,.keys,.bar,.row,.actions{display:flex;align-items:center;gap:18px}header,footer,.bar{justify-content:space-between}header,main{width:min(94%,1440px);margin:auto}header{padding:24px 2% 32px}.brand{font-size:29px;font-weight:760;letter-spacing:-1.6px;gap:10px}.brand svg{width:42px}nav{gap:30px;font-size:15px;font-weight:550}nav a,.cta{text-decoration:none}nav a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:42% 58%;align-items:center;padding:2vh 0 7vh}.intro{padding:4% 5% 4% 5%}.eyebrow{font:bold 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.6px;color:#137568}.eyebrow:before{content:"";display:inline-block;width:8px;height:8px;background:#1dad84;border-radius:50%;margin-right:10px}
+h1,h2,h3{line-height:1.02;letter-spacing:-.06em;margin:.35em 0}h1{font-size:clamp(48px,5.25vw,80px)}em{color:#087a65;font:italic 1.06em Georgia;letter-spacing:-.065em}.intro p{max-width:390px;font-size:clamp(17px,1.4vw,21px);color:#47615c;margin:24px 0 32px}.cta{display:inline-flex;align-items:center;gap:12px;background:#103e36;color:white;border-radius:14px;padding:17px 23px;font-weight:600}.cta:hover{background:#087a65}small{display:block;color:#546762;font-size:13px;margin:14px 0}.scene{position:relative;isolation:isolate;border-radius:32px;overflow:hidden;background:linear-gradient(#2c6576,#80bcb8 27%,#fce5b5 58%,#ed976d);aspect-ratio:1.13;display:grid;place-items:center;container-type:inline-size}
+#land{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.panel{width:87%;background:linear-gradient(135deg,#102839fa,#05101efc);color:#f3fbff;border:1.5px solid #53e3ff;box-shadow:0 20px 50px #001c29a6,0 0 18px #42edff88,inset 0 0 18px #29dfff35;border-radius:2.4cqw;font-size:2cqw;overflow:hidden;transform:translateY(-2cqw)}
+.bar,.keys{padding:2cqw 2.5cqw;border-bottom:1px solid #ffffff24;font-size:2.7cqw}.bar span{color:#54e4ff}.bar i{display:inline-block;font-style:normal;color:#bcd3de}.desks{display:flex;gap:1.3cqw;padding:2cqw}.desk{flex:1;background:#ffffff06;border:1px solid #ffffff25;border-radius:1.6cqw;text-align:center;padding:1.8cqw 0 1cqw;font-size:1.75cqw;color:#bdd2da}.desk.on{outline:2px solid #4ce1ff;box-shadow:0 0 14px #28c8ff66;color:white}.mini{position:relative;background:#e2eefc;width:77%;margin:0 auto 1.3cqw;border-radius:.9cqw;height:8cqw;text-align:left;padding:.8cqw;color:#152644;font-size:1.45cqw;font-weight:bold}.mini:before{content:"";display:block;width:.65cqw;height:.65cqw;border-radius:50%;background:#ff6363;box-shadow:1cqw 0 orange,2cqw 0 #39cb84;margin-bottom:.6cqw}.mini:after{content:"";display:block;background:#93bdf3;height:.65cqw;border-radius:1cqw;margin-top:.5cqw}.mini b{position:absolute;right:-.5cqw;top:-.5cqw}.empty .mini{opacity:0}.empty{opacity:.55}
+b.chrome,b.safari{display:inline-block;width:3cqw;height:3cqw;border-radius:50%;background:radial-gradient(circle,#3683fa 30%,white 31% 35%,transparent 36%),conic-gradient(from -60deg,#ea4539 33%,#ffce48 33% 66%,#29b76a 66%);box-shadow:0 0 0 1px white}b.safari{background:linear-gradient(135deg,transparent 45%,#fc5752 46% 50%,white 51% 55%,transparent 56%),linear-gradient(#46dbff,#0866e6)}
+#label{padding:0 2cqw 1cqw;font-weight:650}.row{margin:.4cqw 1cqw;padding:1.5cqw;gap:1.5cqw;border-radius:1cqw;color:#dbe6ef}.row.on{background:#144456;box-shadow:inset .45cqw 0 #4ce1ff}.row strong{flex:1}.row small{color:#abc1cc;font-size:1.55cqw;margin:0;font-weight:400}.icon{display:grid;place-items:center;background:var(--color);color:white;width:4.7cqw;height:4.7cqw;border-radius:1cqw;font-weight:bold}.keys{border-top:1px solid #ffffff22;justify-content:space-around;font-size:1.75cqw;color:#58e5ff;gap:0;margin-top:1.8cqw}.keys span:first-child{color:#c79aff}.keys span:last-child{color:#69efbe}kbd{border:1px solid currentColor;border-radius:.4em;padding:.16em .4em;font:inherit}.controls{position:absolute;bottom:2.6cqw;color:white;gap:1cqw;font-size:clamp(12px,1.85cqw,16px)}button{cursor:pointer;border:none;color:white;background:#ffffff22;border-radius:50%;width:32px;height:32px;font-size:15px}button:hover{background:#ffffff44}#caption{min-width:31cqw;text-align:center}
+section.info{max-width:1100px;margin:4vw auto 7vw;padding:0 3%}h2{font-size:clamp(36px,4vw,60px)}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4%;margin:48px 0}.grid article{border-top:1px solid #b5c9c1;padding-top:24px}.grid kbd{color:#087a65}h3{font-size:25px;margin-top:24px}article p,details p{color:#47615c}details{border-bottom:1px solid #cedad4;padding:20px 0}summary{cursor:pointer;font-weight:bold}footer{margin-top:48px;font-size:14px;flex-wrap:wrap}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:0}.intro{text-align:center}.intro p{margin:18px auto 24px}.scene{width:min(100%,680px);margin:auto}.grid{display:block}nav{gap:14px}nav a:first-child{display:none}header{padding-bottom:10px}.panel{transform:translateY(-3cqw)}.controls{bottom:1.5cqw}button{width:26px;height:26px}.hero{padding-bottom:24px}}
+@media(max-width:550px){h1{font-size:10vw}.cta{font-size:15px;padding:14px}.intro{padding-inline:0}.hero{grid-template-columns:minmax(0,1fr)}nav{font-size:13px}.brand{font-size:23px}.brand svg{width:34px}.controls{bottom:1cqw}}
 </style>
-<header><b>Ongli</b><a href="https://github.com/aurelien-ideal/Ongli">Code sur GitHub ↗</a></header>
-<main><div><h1>Tous vos onglets.<br>Un raccourci.</h1>
-<p>Appuyez sur ⌥ Tab, tapez quelques lettres et retrouvez une page dans Safari ou Chrome, même sur un autre bureau.</p>
-<a href="https://github.com/aurelien-ideal/Ongli/releases/latest/download/Ongli-Mac.zip">↓ Télécharger pour Mac</a>
-<small>Gratuit · Open source (MIT) · macOS 14+ · Apple Silicon et Intel</small></div>
-<section aria-label="Exemple de recherche fictif">
-<div class="row"><strong>⌕ &nbsp; voyage</strong><kbd>⌥ Tab</kbd></div>
-<div class="row selected"><strong>Voyage à Lisbonne</strong>Safari <kbd>↵</kbd></div>
-<div class="row"><strong>Budget voyage</strong>Chrome</div>
-<div class="row"><strong>Photos de voyage</strong>Safari</div>
-<div class="row"><small>3 résultats</small><small>↑ ↓ Sélection &nbsp; ↵ Ouvrir</small></div>
-</section></main>
+<header><div class="brand"><svg viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="13" fill="#103e36"/><path d="M10 19L24 11L38 19L24 27Z" fill="#a0f4ca"/><path d="M10 25L24 33L38 25M10 31L24 39L38 31" stroke="#a0f4ca" stroke-width="2.5"/></svg>Ongli</div><nav><a href="#gestes">Raccourcis</a><a href="#installation">Installation</a><a href="https://github.com/aurelien-ideal/Ongli">GitHub ↗</a></nav></header>
+<main><section class="hero"><div class="intro"><div class="eyebrow">Gratuit · Open source</div>
+<h1>Mission Control<br>pour vos<br><em>onglets.</em></h1>
+<p>Retrouvez la bonne page dans Safari et Chrome, même si vous avez oublié sur quel bureau elle se cache.</p>
+<a class="cta" href="https://github.com/aurelien-ideal/Ongli/releases/latest/download/Ongli-Mac.zip"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>Télécharger pour Mac</a>
+<small>macOS 14+ · Apple Silicon et Intel</small><small>Application non notarisée · <a href="#installation">Guide d’installation</a></small></div>
+<div class="scene" aria-label="Démonstration simulée de la vue Mission Control">
+<svg id="land" viewBox="0 0 800 710" preserveAspectRatio="none" aria-hidden="true"><circle cx="613" cy="106" r="60" fill="#fff1cd"/><path fill="#79a2a3" d="M0 198L130 66 170 104 208 89 480 320 800 120V710H0Z"/><path fill="#407a80" d="M0 130L380 420 800 190V710H0Z"/><path fill="#235561" d="M0 330L410 530 800 286V710H0Z"/></svg>
+<div class="panel"><div class="bar"><div><span>◯　</span><i id="query">Titre, adresse ou navigateur</i><span>│</span></div><i>☷　↻　⚙</i></div><div class="desks"></div><div id="label"></div><div id="rows"></div><div class="keys"><span><kbd>⌥ Tab</kbd> Historique</span><span><kbd>← →</kbd> Fenêtres</span><span><kbd>↑ ↓</kbd> Onglets</span></div></div>
+<div class="controls"><button id="play" aria-label="Pause">Ⅱ</button><span id="caption"></span><button id="next" aria-label="Étape suivante">→</button></div></div></section>
+<section class="info" id="gestes"><h2>Trois gestes à retenir.</h2><div class="grid">
+<article><kbd>⌥ Tab</kbd><h3>Recherchez</h3><p>Relâchez les touches et tapez quelques lettres du titre ou de l’adresse. Ongli s’ouvre sur votre bureau actuel.</p></article>
+<article><kbd>⌥ ← →</kbd><h3>Changez de bureau</h3><p>Parcourez les bureaux avec Option et les flèches. Utilisez ensuite ↑ ou ↓ pour choisir un onglet et Entrée pour l’ouvrir.</p></article>
+<article><kbd>⌥ Tab Tab</kbd><h3>Revenez en arrière</h3><p>Gardez Option enfoncée et appuyez deux fois sur Tab. Relâchez Option pour retrouver l’onglet précédent, même sur un autre bureau.</p></article></div>
+<h2 id="installation">Bien démarrer.</h2>
 <details open><summary>Installer Ongli</summary><p>Décompressez le ZIP et glissez Ongli dans Applications. La version est signée localement et sans notarisation Apple. macOS peut bloquer son ouverture. Consultez le <a href="https://github.com/aurelien-ideal/Ongli/blob/main/Installation.txt">guide d’installation</a>.</p></details>
 <details><summary>Confidentialité et bureaux virtuels</summary><p>Ongli utilise l’automatisation de macOS pour lire vos onglets, y compris les onglets privés accessibles. Les heures de consultation restent en mémoire jusqu’à la fermeture. Les logos optionnels contactent directement les sites concernés. La localisation des fenêtres peut être approximative.</p></details>
 <details><summary>Comment mettre Ongli à jour ?</summary><p>Avec la version 1.10 ou antérieure, téléchargez la nouvelle version, quittez Ongli et remplacez l’application dans Applications. À partir de la version 1.11, Ongli consulte GitHub chaque jour sans envoyer vos onglets ni vos recherches. Une icône de téléchargement signale une nouvelle version. Vous pouvez désactiver la vérification ou la lancer dans les réglages.</p></details>
-<p>Ongli vous plaît ? <a href="https://paypal.me/aurelienboyer">Offrir un café à Aurélien via PayPal</a></p><footer>Une création d’Aurélien Boyer<a href="https://github.com/aurelien-ideal/Ongli/issues">Signaler un problème</a></footer>
-</html>
+<p>Ongli vous plaît ? <a href="https://paypal.me/aurelienboyer">Offrir un café à Aurélien via PayPal</a></p><footer>Une création d’Aurélien Boyer<a href="https://github.com/aurelien-ideal/Ongli/issues">Signaler un problème</a></footer></section></main>
+<script>
+const $=s=>document.querySelector(s)
+for(let layer=0;layer<3;layer++){
+ let d='M0 710'
+ for(let x=0;x<=810;x+=9){
+  let y=420+layer*90+58*Math.sin(x/147+layer)+30*Math.sin(x/88),h=17+18*Math.cos(x*7)
+  d+=' L'+x+' '+y+' l5 '+(-h)+' 5 '+h
+ }
+ $('#land').insertAdjacentHTML('beforeend','<path fill="'+['#163f49','#0d333c','#06242b'][layer]+'" d="'+d+' V710Z"/>')
+}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+const steps=['⌥ Tab · Ouvrir Ongli','Rechercher « budget »','⌥ → · Explorer le bureau 3','↓ · Sélectionner le tableau','Entrée · Ouvrir dans Chrome']
+const sets=[['Agenda de la semaine','Budget vacances','Boîte de réception'],['Budget vacances','Budget voyage','Budget transport'],['Budget prévisionnel','Budget Lisbonne • Sheets','Budget annuel']]
+let i=0,timer,playing=!reduce
+function animate(el,frames,duration){
+ if(!reduce && playing && el.animate)el.animate(frames,{duration,easing:'ease-out'})
+}
+function draw(){
+ clearTimeout(timer)
+ $('#caption').textContent=steps[i]
+ $('#play').textContent=playing?'Ⅱ':'▶'
+ $('#play').ariaLabel=playing?'Pause':'Lecture'
+ const chrome=i>=2,desk=chrome?3:2
+ const q=$('#query')
+ q.textContent=i?'budget':'Titre, adresse ou navigateur'
+ if(i===1)animate(q,[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],650)
+ $('#label').textContent='Bureau '+desk
+ $('.desks').innerHTML=['Mail',i?'Budget…':'Agenda','Budget…','Musique'].map((name,k)=>`<div class="desk ${desk===k+1?'on':''} ${i&&!(k===1||k===2)?'empty':''}"><div class="mini">${name}<b class="${k===2?'chrome':'safari'}"></b></div>Bureau ${k+1}${k===1?' · Ici':''}</div>`).join('')
+ $('#rows').innerHTML=sets[Math.min(i,2)].map((name,k)=>`<div class="row ${k===(i>=3?1:0)?'on':''}"><span class="icon" style="--color:${['#4272de','#158867','#cb653b'][k]}">${name[0]}</span><strong>${name}<small>${chrome?'Google Chrome':'Safari'} · Fenêtre ${k===2?2:1}</small></strong>${[2,5,8][k]} min <b class="${chrome?'chrome':'safari'}"></b> ×</div>`).join('')
+ if(!i)animate($('.panel'),[{scale:'.84',opacity:0},{scale:'1',opacity:1}],500)
+ if(i===2)animate($('.desk.on'),[{transform:'translateX(-104%)'},{transform:'none'}],340)
+ if(i===3)animate($('.row.on'),[{transform:'translateY(-100%)'},{transform:'none'}],250)
+ if(i===4){
+ $('.panel').style.visibility='hidden'
+ let sheet=document.createElement('div')
+ sheet.id='sheet'
+ sheet.style='position:absolute;width:82%;background:white;border-radius:2cqw;overflow:hidden;font-size:2.5cqw;box-shadow:0 20px 50px #002b3680'
+ sheet.innerHTML='<div style="background:#e8eef5;padding:2cqw"><b class="chrome"></b>　Budget Lisbonne · Google Sheets</div><div style="padding:5cqw"><strong>Lisbonne · Budget du séjour</strong>'+['Transport|240','Hébergement|360','Repas|150','Total|750'].map(x=>'<div style="display:flex;justify-content:space-between;padding:1.6cqw;border-bottom:1px solid #ccdcd5">'+x.split('|').join('<span>')+' €</span></div>').join('')+'</div>'
+ $('.scene').append(sheet)
+ animate(sheet,[{scale:'.5',opacity:0},{scale:'1',opacity:1}],450)
+ }else{$('#sheet')?.remove();$('.panel').style.visibility='visible'}
+ if(playing)timer=setTimeout(advance,2600)
+}
+function advance(){i=(i+1)%steps.length;draw()}
+$('#next').onclick=()=>{playing=false;advance()}
+$('#play').onclick=()=>{playing=!playing;$('#sheet')?.remove();draw()}
+draw()
+</script></html>
