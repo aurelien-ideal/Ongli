@@ -6,7 +6,7 @@
 
 ## Get started
 
-Requires macOS 14 or later on Apple silicon or Intel. Unzip the release, move Ongli.app to Applications and open it. This build is locally signed and has not been notarized by Apple. macOS may block it. Check the source before opening it and see [Apple’s security guidance](https://support.apple.com/102445).
+Requires macOS 14 or later on Apple silicon or Intel. Unzip the release, move Ongli.app to Applications and open it. The current official GitHub release is signed by IDEAL CONNAISSANCES SAS and notarized by Apple. Local builds use ad hoc signing. Check the source before opening it and see [Apple’s security guidance](https://support.apple.com/102445).
 
 Allow Automation for the browsers you want to use. Find Ongli in the menu bar under the stacked rectangles icon. The interface is in French.
 
