@@ -1,4 +1,4 @@
-ONGLI 1.10.0   •   Une création d’Aurélien Boyer
+ONGLI 1.11.0   •   Une création d’Aurélien Boyer
 
 Mac Intel ou Apple Silicon, macOS Sonoma 14 ou supérieur.
 

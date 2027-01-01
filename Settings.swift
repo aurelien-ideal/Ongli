@@ -71,6 +71,8 @@ extension Delegate {
 }
 
 struct Preferences: View {
+    private static let paypalURL = URL(string:"https://paypal.me/aurelienboyer")
+    @ObservedObject var updates = ReleaseCheck.shared
     @ObservedObject var m:Model
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
@@ -81,10 +83,23 @@ struct Preferences: View {
                     Text("Une création d’Aurélien Boyer").foregroundStyle(.secondary)
                 }
                 Spacer()
+                if let url = Self.paypalURL {
+                    Link("Offrir un café via PayPal",destination:url)
+                        .help("Si Ongli te plaît, tu peux soutenir son développement.")
+                }
                 Button("Terminé") { m.finish() }.buttonStyle(.borderedProminent)
             }
             Divider()
             ScrollView { VStack(alignment:.leading,spacing:15) {
+            HStack {
+                Text("Ongli " + updates.installed).bold()
+                if let tag = updates.available { Link("Télécharger " + tag, destination:updates.page) }
+                Text(updates.status).font(.caption)
+                Spacer()
+                Button("Vérifier maintenant") {updates.check(manual:true)}.disabled(updates.busy)
+            }
+            Toggle("Vérifier chaque jour sur GitHub · Installation manuelle",isOn:$updates.automatic)
+            Divider()
             Text("Apparence").font(.headline)
             HStack(spacing:12) {
                 ForEach(Theme.allCases,id:\.self) { theme in
@@ -145,5 +160,57 @@ struct Root: View {
             }
         }.tint(sci ? .cyan : .teal)
         .environment(\.colorScheme,m.theme.scheme ?? system)
+    }
+}
+
+final class ReleaseCheck: ObservableObject {
+    static let shared = ReleaseCheck()
+    let installed = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.0"
+    let page = URL(string:"https://github.com/aurelien-ideal/Ongli/releases/latest")!
+    @Published var available:String?
+    @Published var status = ""
+    @Published var busy = false
+    @Published var automatic = UserDefaults.standard.object(forKey:"automaticUpdates") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(automatic,forKey:"automaticUpdates")
+            if automatic { check() }
+        }
+    }
+    static func newer(_ tag:String, than local:String) -> Bool {
+        guard tag.range(of:#"^v[0-9]+\.[0-9]+\.[0-9]+$"#,options:.regularExpression) != nil else { return false }
+        return String(tag.dropFirst()).compare(local,options:.numeric) == .orderedDescending
+    }
+    func start() {
+        check()
+        Timer.scheduledTimer(withTimeInterval:3600,repeats:true) { _ in self.check() }
+    }
+    func check(manual:Bool = false) {
+        let defaults = UserDefaults.standard
+        let elapsed = Date().timeIntervalSince1970 - defaults.double(forKey:"releaseChecked")
+        guard !busy, manual || (automatic && (elapsed >= 86400 || elapsed < 0)) else {return}
+        busy = true
+        status = "Vérification…"
+        let request = URLRequest(url:URL(string:"https://api.github.com/repos/aurelien-ideal/Ongli/releases/latest")!,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
+        let session = URLSession(configuration:.ephemeral)
+        session.dataTask(with:request) { data,response,_ in
+            defer { session.finishTasksAndInvalidate() }
+            DispatchQueue.main.async {
+                defer { self.busy = false }
+                guard (response as? HTTPURLResponse)?.statusCode == 200, let data,
+                      let json = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+                      let tag = json["tag_name"] as? String,
+                      Self.newer(tag,than:"0.0.0") else {
+                    self.status = "Vérification impossible. Réessaie plus tard."
+                    return
+                }
+                defaults.set(Date().timeIntervalSince1970,forKey:"releaseChecked")
+                defaults.set(tag,forKey:"lastRelease")
+                self.available = Self.newer(tag,than:self.installed) ? tag : nil
+                self.status = self.available == nil ? "Ongli est à jour." : ""
+            }
+        }.resume()
+    }
+    init() {
+        if let tag = UserDefaults.standard.string(forKey:"lastRelease"), Self.newer(tag,than:installed) {available = tag}
     }
 }

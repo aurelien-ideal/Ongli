@@ -328,6 +328,7 @@ class Model: ObservableObject {
 struct Palette: View {
     @ObservedObject var m:Model
     @FocusState var focus:Bool
+    @ObservedObject var updates = ReleaseCheck.shared
     @Namespace var highlight
     var body: some View {
         VStack(spacing:0) {
@@ -342,6 +343,9 @@ struct Palette: View {
                     .help("Tous bureaux confondus, hors groupes Safari inactifs")
                 Button {m.toggleMode()} label:{Image(systemName:m.overview ? "list.bullet":"rectangle.3.group")}.buttonStyle(.plain).help(m.overview ? "Afficher la liste" : "Mission Control")
                 Button {m.refresh()} label:{Image(systemName:"arrow.clockwise")}.buttonStyle(.plain).help("Actualiser ⌘R")
+                if let tag = updates.available {
+                    Link(destination:updates.page) {Image(systemName:"arrow.down.circle.fill")}.help("Ongli "+tag+" disponible")
+                }
                 Button {delegate.settings()} label:{Image(systemName:"gearshape")}.buttonStyle(.plain).help("Réglages…")
             }.font(.title2).padding(18)
             Divider()
@@ -436,6 +440,7 @@ class Delegate:NSObject, NSApplicationDelegate {
             self?.m.pendingReturn = false
             self?.m.cancelCycle()
         }
+        ReleaseCheck.shared.start()
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
@@ -662,6 +667,10 @@ if CommandLine.arguments.contains("--test") {
     precondition(DeskMap.resolve(b,[a,b],[y,x]) == nil)
     a.hidden = true
     precondition(DeskMap.resolve(b,[a,b],[y]) == 4 && model.desk(a) == DeskMap.hidden)
+    precondition(ReleaseCheck.newer("v1.10.0",than:"1.9.9"))
+    for tag in ["v1.10.0","v1.9.0","v2.0.0-beta","invalid"] {
+        precondition(!ReleaseCheck.newer(tag,than:"1.10.0"))
+    }
     print("OK")
     exit(0)
 }

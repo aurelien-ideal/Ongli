@@ -31,6 +31,8 @@ The default adaptive guide starts with all shortcuts visible. After three succes
 
 ## Scope and privacy
 
+Starting with 1.11, Ongli checks the public GitHub Releases API once a day while running. GitHub receives the network request, including your IP address. No tab data or search terms are included. Disable automatic checks in Settings or check manually. The download icon opens the release page. Installation is manual.
+
 Keyboard learning stores only three local counters, capped at three each. It does not save keystrokes or search terms.
 
 Ongli reads the titles and URLs exposed by running browsers, including accessible private tabs. Inactive Safari tab groups and saved groups that are closed are outside its scope. The frontmost browser is sampled about every two seconds. Recent visits are held in memory until quit. Settings persist locally. Selected tab details pass to a local osascript process as arguments.

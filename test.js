@@ -22,6 +22,13 @@ for (const browser of ['Google Chrome','Safari']) {
     if (browser === 'Google Chrome') {
         assert.throws(()=>run([browser,JSON.stringify({...row,uid:'99'}),'close']))
         assert(!closed)
+        const duplicate = {...t,id:()=>14}
+        w.tabs = Object.assign(()=>[duplicate,t],{id:()=>[14,13]})
+        w.activeTab = ()=>w.tabs()[w.activeTabIndex-1]
+        run([browser,target,'open'])
+        assert.equal(w.activeTabIndex,2)
+        assert.throws(()=>run([browser,JSON.stringify({...row,uid:'99'}),'open']),/déplacé/)
+        w.tabs = tabs
     }
     run([browser,target.normalize('NFD'),'close'])
     assert(closed)

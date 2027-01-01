@@ -20,7 +20,10 @@ function run(args) {
         const tabs = w.tabs()
         if (target) {
             let index = target.index
-            if (args[2] === 'open' && (!tabs[index] || text(tabs[index].url()) !== target.url)) {
+            if (args[2] === 'open' && !safari) {
+                index = w.tabs.id().map(String).indexOf(target.uid)
+                if (index < 0) throw Error('Onglet déplacé')
+            } else if (args[2] === 'open' && (!tabs[index] || text(tabs[index].url()) !== target.url)) {
                 const matches = w.tabs.url().flatMap((url,i)=>url === target.url ? [i] : [])
                 if (matches.length !== 1) throw Error('Onglet déplacé')
                 index = matches[0]
