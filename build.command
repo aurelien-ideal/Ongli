@@ -26,12 +26,12 @@ cat > $d/Info.plist <<'PLIST'
 <key>CFBundleName</key><string>Ongli</string>
 <key>CFBundleIdentifier</key><string>local.aurelien.ongli</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>17</string>
+<key>CFBundleVersion</key><string>18</string>
 <key>SUFeedURL</key><string>https://aurelien-ideal.github.io/Ongli/appcast.xml</string>
 <key>SUPublicEDKey</key><string>wdNUvZibysLUUYA6p8j1WZo6JvYQuRK9jAGf6I+idao=</string>
 <key>SUScheduledCheckInterval</key><integer>86400</integer>
 <key>SUAutomaticallyUpdate</key><false/>
-<key>CFBundleShortVersionString</key><string>1.13.0</string>
+<key>CFBundleShortVersionString</key><string>1.13.1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHumanReadableCopyright</key><string>Une création d’Aurélien Boyer</string>
 <key>LSUIElement</key><true/>

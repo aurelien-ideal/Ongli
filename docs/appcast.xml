@@ -2,10 +2,10 @@
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
 <channel><title>Ongli</title>
 <item>
-<title>Ongli 1.13.0</title>
-<sparkle:version>17</sparkle:version>
-<sparkle:shortVersionString>1.13.0</sparkle:shortVersionString>
+<title>Ongli 1.13.1</title>
+<sparkle:version>18</sparkle:version>
+<sparkle:shortVersionString>1.13.1</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-<description><![CDATA[<a href="https://github.com/aurelien-ideal/Ongli/releases/tag/v1.13.0">Découvrir les nouveautés</a>]]></description>
-<enclosure url="https://github.com/aurelien-ideal/Ongli/releases/download/v1.13.0/Ongli-Mac.zip" type="application/octet-stream" sparkle:edSignature="HOl9yrLJZugtT9U+f1hrkuIxXdUqOTxeVh947ZBcQ/z4zdtYyTEi2+1dpn/DsBZs0WfXtyAwDb3+HCooEYqmBA==" length="2168189"/>
+<description><![CDATA[<p>Le numéro de version est sélectionnable dans les réglages. Le bouton de mise à jour reprend le même intitulé que le menu macOS.</p><a href="https://github.com/aurelien-ideal/Ongli/releases/tag/v1.13.1">Découvrir les nouveautés</a>]]></description>
+<enclosure url="https://github.com/aurelien-ideal/Ongli/releases/download/v1.13.1/Ongli-Mac.zip" type="application/octet-stream" sparkle:edSignature="r0X5U12hR8+cD+h3Ffor/NVFmTZ5SeCbihlP1DFcM1qhRSSZTH8k61VlfKZGoW46/snznBHKiXO8mhncy9yQDQ==" length="2171513"/>
 </item></channel></rss>

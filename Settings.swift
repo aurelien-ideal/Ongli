@@ -93,9 +93,9 @@ struct Preferences: View {
             Divider()
             ScrollView { VStack(alignment:.leading,spacing:15) {
             HStack {
-                Text("Ongli " + updates.installed).bold()
+                Label("Ongli " + updates.installed, systemImage:"info.circle").bold().textSelection(.enabled)
                 Spacer()
-                Button("Vérifier maintenant") {delegate.checkUpdates()}
+                Button("Rechercher les mises à jour…") {delegate.checkUpdates()}
             }
             Toggle("Vérifier chaque jour les mises à jour avec Sparkle",isOn:$updates.automatic)
             Divider()
