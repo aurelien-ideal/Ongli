@@ -31,7 +31,7 @@ The default adaptive guide starts with all shortcuts visible. After three succes
 
 ## Scope and privacy
 
-Starting with 1.11, Ongli checks the public GitHub Releases API once a day while running. GitHub receives the network request, including your IP address. No tab data or search terms are included. Disable automatic checks in Settings or check manually. The download icon opens the release page. Installation is manual.
+Starting with 1.13, Sparkle checks the GitHub Pages appcast daily while running. GitHub receives the request, including your IP address. No tab data or search terms are included. Disable automatic checks in Settings or check manually from the menu bar. Choose Install Update to download and install a signed release. Earlier versions require one last manual installation.
 
 Keyboard learning stores only three local counters, capped at three each. It does not save keystrokes or search terms.
 
@@ -54,7 +54,7 @@ node test.js
 ./partager.command
 ```
 
-The last command builds and checks a universal Ongli-Mac.zip. No signing credentials are required for local builds.
+The build fetches the pinned Sparkle framework and verifies its SHA-256 digest. The last command builds and checks a universal Ongli-Mac.zip. No signing credentials are required for local builds.
 
 Created by Aurélien Boyer.
 

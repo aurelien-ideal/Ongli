@@ -1,4 +1,4 @@
-ONGLI 1.12.0   •   Une création d’Aurélien Boyer
+ONGLI 1.13.0   •   Une création d’Aurélien Boyer
 
 Mac Intel ou Apple Silicon, macOS Sonoma 14 ou supérieur.
 
@@ -20,3 +20,4 @@ Clavier vivant
 Le vert menthe accompagne ↑ et ↓ dans la liste. Le cyan indique un changement de fenêtre avec Tab ou ← et →. Le violet signale l’historique sur tous les bureaux. Maintiens ⌥ après le deuxième ⌥ Tab, puis relâche pour ouvrir.
 
 Le mode Adaptatif allège le bandeau après trois utilisations réussies d’un geste. Dans Réglages, fais défiler jusqu’à Clavier vivant pour changer le mode, régler la lueur, réduire les animations ou réinitialiser l’apprentissage. Seuls les compteurs par geste sont conservés pour cet apprentissage.
+À partir de la version 1.13, Sparkle permet d’installer les prochaines mises à jour depuis Ongli. Vérification automatique désactivable dans les réglages.
